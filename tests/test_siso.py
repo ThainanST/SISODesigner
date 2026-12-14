@@ -357,3 +357,80 @@ def test_t_final_curto_avisa_e_nao_fica_salvo(browser):
     assert pg.input_value("#tfin") == ""
     assert "curto demais" not in pg.inner_text("#stepInfo")
     ctx.close()
+
+
+# ---------------------------------------------------------------- características do degrau
+
+def step_menu(pg, item):
+    box = pg.locator("#pStep canvas").bounding_box()
+    pg.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5, button="right")
+    pg.click(f'#ctx button:has-text("{item}")')
+    pg.wait_for_timeout(300)
+
+
+def checked(pg, item):
+    box = pg.locator("#pStep canvas").bounding_box()
+    pg.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5, button="right")
+    on = pg.eval_on_selector(f'#ctx button:has-text("{item}") .ck', "e=>e.textContent==='✓'")
+    pg.keyboard.press("Escape")
+    return on
+
+
+def pid_design(pg):
+    pg.click("#bPid")
+    pg.fill("#pdW", "0.8")
+    pg.click("#pdOk")
+    pg.wait_for_timeout(600)
+
+
+def test_menu_caracteristicas_liga_e_desliga(page):
+    assert checked(page, "Resposta de pico") and checked(page, "Tempo de acomodação")
+    assert not checked(page, "Tempo de subida")
+    step_menu(page, "Tempo de subida")
+    assert checked(page, "Tempo de subida")
+    step_menu(page, "Resposta de pico")
+    assert not checked(page, "Resposta de pico")
+
+
+def test_rotulo_do_pico_mostra_sobressinal(page):
+    pid_design(page)  # sobressinal ≈ 25 %
+    # clica no marcador de pico (procura pixels azuis do marcador ao redor do máximo)
+    info = page.inner_text("#stepInfo")
+    os_ = num(info, r"Sobressinal ([\d.]+) %")
+    box = page.locator("#pStep canvas").bounding_box()
+    # varre a área do gráfico procurando um ponto que, ao passar o mouse, mostre o pico
+    found = False
+    for fx in [i / 60 for i in range(2, 40)]:
+        for fy in [i / 40 for i in range(2, 20)]:
+            page.mouse.move(box["x"] + box["width"] * fx, box["y"] + box["height"] * fy)
+            if "Resposta de pico" in page.inner_text("#status"):
+                page.mouse.click(box["x"] + box["width"] * fx, box["y"] + box["height"] * fy)
+                found = True
+                break
+        if found:
+            break
+    assert found, "marcador de pico não encontrado"
+    st = page.inner_text("#status")
+    os_txt = re.search(r"Sobressinal ([\d.]+) %", info).group(1)
+    assert os_ > 20 and f"Sobressinal: {os_txt} %" in st
+
+
+def test_opcoes_mudam_faixa_de_acomodacao(page):
+    pid_design(page)
+    ts2 = num(page.inner_text("#stepInfo"), r"ts\(2%\) ([\d.]+) s")
+    step_menu(page, "Opções das características")
+    page.fill("#chS", "5")
+    page.click("#chOk")
+    page.wait_for_timeout(400)
+    ts5 = num(page.inner_text("#stepInfo"), r"ts\(5%\) ([\d.]+) s")
+    assert ts5 < ts2
+
+
+def test_normalizar(page):
+    page.fill("#inK", "2")
+    page.press("#inK", "Enter")
+    page.check("#sDY")
+    page.wait_for_timeout(300)
+    step_menu(page, "Normalizar")
+    assert checked(page, "Normalizar")
+    assert page.errors == []

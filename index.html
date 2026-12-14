@@ -167,6 +167,7 @@ td .x{min-height:26px;padding:0 7px;color:var(--bad)}
 #ctx{position:fixed;z-index:50;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:4px;display:none;min-width:210px}
 #ctx button{display:block;width:100%;text-align:left;border:0;background:transparent;min-height:30px;border-radius:6px}
 #ctx button:hover{background:var(--field)}
+#ctx .ck{display:inline-block;width:1.2em;color:var(--accent);font-weight:700}
 #ctx .h{font-size:12px;color:var(--mute);padding:4px 10px 2px;font-weight:600}
 #ctx hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:min(620px,94vw);width:100%}
@@ -238,6 +239,16 @@ dialog ul{padding-left:18px;margin:6px 0}dialog li{margin:3px 0}
  <div class="acts"><button value="cancel">Cancelar</button><button id="fgOk" class="pri">Baixar PDF</button></div>
 </form></dialog>
 
+<dialog id="dChar"><form method="dialog">
+ <h3>Opções das características</h3>
+ <p class="hint">Mesmas definições do <span class="mono">stepinfo</span> do MATLAB: acomodação quando a resposta entra e fica numa faixa em torno do valor final; subida entre duas porcentagens do valor final.</p>
+ <div class="row"><span>Faixa do tempo de acomodação [%]</span><input autocomplete="off" id="chS" inputmode="decimal"></div>
+ <div class="row"><span>Tempo de subida: de [%]</span><input autocomplete="off" id="chR0" inputmode="decimal"></div>
+ <div class="row"><span>Tempo de subida: até [%]</span><input autocomplete="off" id="chR1" inputmode="decimal"></div>
+ <p class="err" id="chE"></p>
+ <div class="acts"><button value="cancel">Cancelar</button><button id="chOk" class="pri">Aplicar</button></div>
+</form></dialog>
+
 <dialog id="dHelp"><form method="dialog">
  <h3>Como usar (equivalências com o sisotool)</h3>
  <ul>
@@ -247,6 +258,7 @@ dialog ul{padding-left:18px;margin:6px 0}dialog li{margin:3px 0}
   <li><b>Apagar</b>: modo Apagar e clique no polo/zero, ou ✕ na tabela.</li>
   <li><b>Zoom</b>: roda do mouse (Shift + roda: só eixo x). <b>Mover</b>: arraste em área vazia. Zoom e movimento desligam a auto-escala daquele gráfico, que fica fixo até você clicar em <b>Auto</b>.</li>
   <li><b>Eixos…</b>: limites x e y digitados à mão. <b>Auto</b>: liga a auto-escala contínua. <b>Auto-escala tudo</b> na barra superior. Duplo clique em área vazia também reaplica a auto-escala.</li>
+  <li><b>Degrau, botão direito</b>: características como no MATLAB (pico/sobressinal, acomodação, subida, regime permanente), normalizar, grade, tempo final. Clique num marcador ou na curva para fixar um rótulo com o valor; clique no rótulo para apagá-lo.</li>
   <li><b>PDF</b>: exporta a figura em PDF vetorial recortado, no tamanho e fonte escolhidos, pronto para o LaTeX.</li>
   <li><b>PID</b>: aba do compensador para ver e editar C(s) como Kp, Ki, Kd, Tf (forma paralela) ou Kp, Ti, Td, N (padrão).</li>
   <li><b>Requisitos</b>: regiões amarelas são proibidas (como “Design Requirements” do MATLAB).</li>
@@ -377,7 +389,7 @@ const PRESETS=[
  ['Duplo integrador','1/s^2'],
  ['Conversor buck vo/d (24 V, 100 µH, 100 µF, 10 Ω)','24/(1e-8*s^2+1e-5*s+1)'],
  ['Térmico de 1ª ordem com atraso aproximado (Padé)','(-0.5*s+1)/((10*s+1)*(0.5*s+1))']];
-const S={G:'1/(s*(s+1)*(s+5))',H:'1',F:'1',cfg:1,C:{K:1,els:[]},req:{},resp:{ry:true,ru:false,dy:false},sgrid:false,v4:'nichols',tfin:'',designs:[]};
+const S={chars:{pk:true,ts:true,tr:false,ss:false},copt:{st:2,r0:10,r1:90},norm:false,sgridT:true,G:'1/(s*(s+1)*(s+5))',H:'1',F:'1',cfg:1,C:{K:1,els:[]},req:{},resp:{ry:true,ru:false,dy:false},sgrid:false,v4:'nichols',tfin:'',designs:[]};
 const SYS={};let uid=0;
 const KEY='siso-designer-v1';
 const VERSION='1.3';
@@ -395,7 +407,10 @@ function loadState(){let j=null;try{j=JSON.parse(localStorage.getItem(KEY)||'nul
  S.tfin='';
  if(Array.isArray(j.designs))S.designs=j.designs.map(d=>d&&{name:String(d.name||'Design'),C:cleanC(d.C),cmp:!!d.cmp}).filter(d=>d&&d.C);
  if(j.cv==='zpk'||j.cv==='pid')S.cv=j.cv;if(j.pidForm==='par'||j.pidForm==='std')S.pidForm=j.pidForm;
- if(j.fig&&fin(+j.fig.w)&&fin(+j.fig.f))S.fig={w:+j.fig.w,f:+j.fig.f};}
+ if(j.fig&&fin(+j.fig.w)&&fin(+j.fig.f))S.fig={w:+j.fig.w,f:+j.fig.f};
+ if(j.chars&&typeof j.chars==='object')S.chars={pk:!!j.chars.pk,ts:!!j.chars.ts,tr:!!j.chars.tr,ss:!!j.chars.ss};
+ const co=j.copt;if(co&&fin(+co.st)&&fin(+co.r0)&&fin(+co.r1)&&+co.st>0&&+co.st<50&&+co.r0>=0&&+co.r0<+co.r1&&+co.r1<=100)S.copt={st:+co.st,r0:+co.r0,r1:+co.r1};
+ S.norm=!!j.norm;if(typeof j.sgridT==='boolean')S.sgridT=j.sgridT;}
 loadState();
 function save(){if(S.__reset)return;try{localStorage.setItem(KEY,JSON.stringify({...S,tfin:''}));}catch(e){}}
 
@@ -450,12 +465,17 @@ function margins(b){const{w,mag,ph}=b;let gm=Infinity,wgm=NaN,pm=Infinity,wpm=Na
  return{gm,wgm,pm,wpm,pmP};}
 const interpLog=(w,y,x)=>{if(x<=w[0])return y[0];if(x>=w[w.length-1])return y[y.length-1];let lo=0,hi=w.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(w[m]<x)lo=m;else hi=m;}const f=(log10(x)-log10(w[lo]))/(log10(w[hi])-log10(w[lo]));return y[lo]+f*(y[hi]-y[lo]);};
 
-function stepInfo(t,y,dc){if(!y||!isFinite(dc)||dc===0)return null;
- let pk=-Infinity,tp=0;for(let i=0;i<y.length;i++){const v=y[i]*Math.sign(dc);if(v>pk){pk=v;tp=t[i];}}
- const os=Math.max(0,(pk-Math.abs(dc))/Math.abs(dc)*100);
- const cross=lv=>{for(let i=1;i<y.length;i++){const a=y[i-1]/dc,b=y[i]/dc;if(a<lv&&b>=lv)return t[i-1]+(lv-a)/(b-a)*(t[i]-t[i-1]);}return NaN;};
- const tr=cross(.9)-cross(.1);let ts=0;for(let i=y.length-1;i>=0;i--){if(Math.abs(y[i]-dc)>.02*Math.abs(dc)){ts=i<y.length-1?t[i+1]:NaN;break;}}
- return{os,tp,pk:pk*Math.sign(dc),tr,ts,dc};}
+function copt(){const o=S.copt||{st:2,r0:10,r1:90};return{st:o.st/100,r0:o.r0/100,r1:o.r1/100};}
+function stepInfo(t,y,dc,o){if(!y||!y.length||!isFinite(dc))return null;o=o||copt();const n=y.length;
+ let ymax=0;for(const v of y)if(isFinite(v))ymax=Math.max(ymax,Math.abs(v));
+ const zero=Math.abs(dc)<=1e-9*ymax,ref=zero?ymax:Math.abs(dc),sg=zero?1:Math.sign(dc);
+ let pk=-Infinity,tp=0,ip=0;for(let i=0;i<n;i++){const v=zero?Math.abs(y[i]):y[i]*sg;if(v>pk){pk=v;tp=t[i];ip=i;}}
+ const os=zero?NaN:Math.max(0,(pk-Math.abs(dc))/Math.abs(dc)*100);
+ const cross=lv=>{if(zero)return NaN;for(let i=1;i<n;i++){const a=y[i-1]/dc,b=y[i]/dc;if(a<lv&&b>=lv)return t[i-1]+(lv-a)/(b-a)*(t[i]-t[i-1]);}return NaN;};
+ const t0=cross(o.r0),t1=cross(o.r1);let ts=0,its=0;const band=o.st*ref;
+ for(let i=n-1;i>=0;i--){if(!(Math.abs(y[i]-dc)<=band)){ts=i<n-1?t[i+1]:NaN;its=i+1;break;}}
+ if(n<t.length)ts=NaN;
+ return{os,tp,pk:y[ip],tr:t1-t0,t0,t1,ts,yts:isFinite(ts)?y[its]:NaN,dc,zero};}
 
 function compute(){
  const L=loopOf(S.C);Object.assign(M,L);
@@ -465,7 +485,7 @@ function compute(){
  M.stable=M.clp.every(p=>p.re<-1e-9);
  M.bode=bodeData(L.nL,L.dL,L.K);M.mg=margins(M.bode);
  // time vector
- M.stepErr='';M.t=M.t||[0,1];M.ry=M.ru=M.dy=null;M.info=null;M.cmp=[];
+ M.stepErr='';M.t=M.t||[0,1];M.ry=M.ru=M.dy=null;M.info=null;M.infos={};M.cmp=[];
  try{
  const P=[...M.clp,...roots(SYS.F.d)],tfm=parseFloat(String(S.tfin||'').replace(',','.'));let tf;
  {const un=P.filter(p=>p.re>1e-9);
@@ -479,6 +499,8 @@ function compute(){
  const dcv=pevr(ptrim(cl.ry[1]),0)!==0?pevr(ptrim(cl.ry[0]),0)/pevr(ptrim(cl.ry[1]),0):NaN;
  const okF=roots(SYS.F.d).every(p=>p.re<-1e-9);
  M.info=M.stable&&okF?stepInfo(t,M.ry,dcv):null;
+ const dcOf=tf=>{const nn=ptrim(tf[0]),dd=ptrim(tf[1]),d0=pevr(dd,0);return d0!==0?pevr(nn,0)/d0:NaN;};
+ M.infos={ry:M.info,ru:M.ru&&M.stable&&okF?stepInfo(t,M.ru,dcOf(cl.ru)):null,dy:M.dy&&M.stable?stepInfo(t,M.dy,dcOf(cl.dy)):null};
  M.cmp=S.designs.filter(d=>d.cmp).map(d=>({name:d.name,y:(()=>{try{const c=clOf(d.C);return stepTF(c.ry[0],c.ry[1],t);}catch(e){return null;}})()}));
  }catch(e){M.stepErr=e.message||String(e);console.error(e);}}
 
@@ -539,8 +561,9 @@ class Plot{
   c.font="12px 'Red Hat Text',sans-serif";c.lineWidth=1;
   const xt=o.xlog?(()=>{const t=[];for(let k=Math.ceil(log10(this.xl[0])-1e-9);k<=Math.floor(log10(this.xl[1])+1e-9);k++)t.push(10**k);return t.length>=2?t:nice(this.xl[0],this.xl[1],4);})():nice(this.xl[0],this.xl[1],Math.max(2,(W-m.l)/90));
   const yt=o.yticks?o.yticks(this.yl,H):nice(this.yl[0],this.yl[1],Math.max(2,(H-m.t-m.b)/38));
+  if(!o.nogrid||!o.nogrid()){
   if(o.xlog){c.strokeStyle=col('minor');c.beginPath();for(let k=Math.floor(log10(this.xl[0]));k<=Math.ceil(log10(this.xl[1]));k++)for(let j=2;j<10;j++){const X=this.px(j*10**k);if(X>m.l&&X<W-m.r){c.moveTo(X,m.t);c.lineTo(X,H-m.b);}}c.stroke();}
-  c.strokeStyle=col('grid');c.beginPath();for(const v of xt){const X=Math.round(this.px(v))+.5;c.moveTo(X,m.t);c.lineTo(X,H-m.b);}for(const v of yt){const Y=Math.round(this.py(v))+.5;c.moveTo(m.l,Y);c.lineTo(W-m.r,Y);}c.stroke();
+  c.strokeStyle=col('grid');c.beginPath();for(const v of xt){const X=Math.round(this.px(v))+.5;c.moveTo(X,m.t);c.lineTo(X,H-m.b);}for(const v of yt){const Y=Math.round(this.py(v))+.5;c.moveTo(m.l,Y);c.lineTo(W-m.r,Y);}c.stroke();}
   c.save();c.beginPath();c.rect(m.l,m.t,W-m.l-m.r,H-m.t-m.b);c.clip();o.render(c,this);c.restore();
   c.strokeStyle=col('axis');c.strokeRect(m.l+.5,m.t+.5,W-m.l-m.r-1,H-m.t-m.b-1);
   c.fillStyle=col('mute');c.textAlign='right';c.textBaseline='middle';for(const v of yt){const Y=this.py(v);if(Y>=m.t-1&&Y<=H-m.b+1)c.fillText(tickLbl(v,false),m.l-5,Y);}
@@ -675,21 +698,63 @@ const bp=new Plot($('#pPh'),{xlog:true,xlabel:'Frequência (rad/s)',ylabel:'Fase
 bm.links=[bp];bp.links=[bm];bm.m.l=bp.m.l=58;
 
 /* ---------- step response ---------- */
-const sp=new Plot($('#pStep'),{xlabel:'Tempo (s)',ylabel:'Amplitude',
- lim(){const a=[0,1];for(const y of [M.ry,M.ru,M.dy,...M.cmp.map(c=>c.y)])if(y&&(y===M.ry?S.resp.ry:true))a.push(...y.filter(isFinite));const r=rangeOf(a,.08,1e-6);const B=1e6;return{x:[0,M.t[M.t.length-1]],y:[clamp(r[0],-B,B),clamp(r[1],-B,B)]};},
+const RESP=[['ry','r→y','blue',2],['ru','r→u','orange',1.6],['dy','d→y','teal',1.6]];
+function series(){return RESP.filter(([k])=>S.resp[k]&&M[k]).map(([k,l,c,w])=>{const I=M.infos&&M.infos[k],f=S.norm&&I&&!I.zero&&I.dc?1/Math.abs(I.dc):1;return{k,l,c,w,y:f===1?M[k]:M[k].map(v=>v*f),f,I};});}
+let tips=[],spH=[],tipBox=[];
+function yAt(y,t){const T=M.t,n=Math.min(y.length,T.length)-1;if(n<1)return NaN;const u=clamp(t/T[T.length-1]*(T.length-1),0,n),i=Math.min(Math.floor(u),n-1),f=u-i;return y[i]+f*(y[i+1]-y[i]);}
+function charPts(s){const I=s.I,f=s.f,o=S.copt,T=M.t,out={};if(!I)return out;
+ if(isFinite(I.tp))out.pk={x:I.tp,y:I.pk*f,lines:[`Resposta de pico (${s.l})`,`Amplitude: ${fmt(I.pk*f)}`,...(I.zero?[]:[`Sobressinal: ${fmt(I.os,3)} %`]),`Em: ${fmt(I.tp)} s`]};
+ if(isFinite(I.ts)&&I.ts>0)out.ts={x:I.ts,y:I.yts*f,lines:[`Tempo de acomodação (${s.l})`,`${fmt(I.ts)} s (faixa de ${fmt(o.st)} %)`]};
+ if(isFinite(I.tr))out.tr={x:I.t1,y:I.dc*o.r1/100*f,lines:[`Tempo de subida (${s.l})`,`${fmt(I.tr)} s (${fmt(o.r0)} a ${fmt(o.r1)} %)`]};
+ out.ss={x:T[T.length-1],y:I.dc*f,lines:[`Regime permanente (${s.l})`,`Valor final: ${fmt(I.dc*f)}`]};
+ return out;}
+function drawTip(c,p,X,Y,lines,clr,i){c.font="12px 'Red Hat Text',sans-serif";const lh=15,w=Math.max(...lines.map(l=>c.measureText(l).width))+14,h=lines.length*lh+8;
+ let x0=X+10,y0=Y-h-10;if(x0+w>p.W-p.m.r)x0=X-10-w;if(x0<p.m.l)x0=p.m.l+2;if(y0<p.m.t)y0=Y+10;if(y0+h>p.H-p.m.b)y0=p.H-p.m.b-h-2;
+ c.strokeStyle=clr;c.lineWidth=1;c.setLineDash([]);c.beginPath();c.moveTo(X,Y);c.lineTo(x0+(x0>X?0:w),y0+h/2);c.stroke();
+ c.fillStyle=col('plot');c.fillRect(x0,y0,w,h);c.strokeRect(x0,y0,w,h);
+ lines.forEach((l,j)=>txt(c,l,x0+7,y0+4+j*lh,j?col('ink'):clr,'left','top'));tipBox.push({x0,y0,x1:x0+w,y1:y0+h,i});}
+const sp=new Plot($('#pStep'),{xlabel:'Tempo (s)',ylabel:'Amplitude',nogrid:()=>!S.sgridT,
+ lim(){const a=[0,1];for(const s of series())a.push(...s.y.filter(isFinite));for(const d of M.cmp)if(d.y)a.push(...d.y.filter(isFinite));const r=rangeOf(a,.08,1e-6),B=1e6;return{x:[0,M.t[M.t.length-1]],y:[clamp(r[0],-B,B),clamp(r[1],-B,B)]};},
  render(c,p){const q=S.req||{},T=M.t,W=p.W,H=p.H;c.fillStyle=col('req');
   if(num(q.sos)!==null){c.fillRect(0,0,W,p.py(1+q.sos/100));}
   if(num(q.sts)!==null){const X=p.px(q.sts);c.fillRect(X,0,W,p.py(1.02));c.fillRect(X,p.py(.98),W,H);}
   if(num(q.str)!==null){const X=p.px(q.str);c.fillRect(X,p.py(.9),W,H);}
   c.strokeStyle=col('axis');c.setLineDash([3,3]);c.beginPath();c.moveTo(0,p.py(1));c.lineTo(W,p.py(1));c.stroke();c.setLineDash([]);
   for(const d of M.cmp)if(d.y)line(c,p,T,d.y,col('gray'),1.4,[6,4]);
-  if(S.resp.dy&&M.dy)line(c,p,T,M.dy,col('teal'),1.6);
-  if(S.resp.ru&&M.ru)line(c,p,T,M.ru,col('orange'),1.6);
-  if(S.resp.ry&&M.ry){line(c,p,T,M.ry,col('blue'),2);const I=M.info;
-   if(I){mkSq(c,p.px(I.tp),p.py(I.pk),3.5,col('blue'));if(isFinite(I.ts)){c.strokeStyle=col('blue');c.setLineDash([2,3]);c.beginPath();c.moveTo(p.px(I.ts),p.py(I.dc));c.lineTo(p.px(I.ts),H);c.stroke();c.setLineDash([]);}}}
+  const SS=series();for(const s of [...SS].reverse())line(c,p,T,s.y,col(s.c),s.w);
+  spH=[];tipBox=[];
+  for(const s of SS){const P=charPts(s),clr=col(s.c);
+   for(const kind of ['pk','ts','tr','ss']){const q=P[kind];if(!q||!S.chars[kind])continue;const X=p.px(q.x),Y=p.py(q.y);if(!isFinite(X)||!isFinite(Y))continue;
+    c.strokeStyle=clr;c.lineWidth=1;c.setLineDash([2,3]);c.beginPath();
+    if(kind==='ss'){c.moveTo(p.m.l,Y);c.lineTo(W-p.m.r,Y);}else{c.moveTo(p.m.l,Y);c.lineTo(X,Y);c.moveTo(X,Y);c.lineTo(X,H-p.m.b);}
+    c.stroke();c.setLineDash([]);c.fillStyle=clr;c.beginPath();c.arc(X,Y,4.2,0,2*PI);c.fill();c.strokeStyle=col('plot');c.lineWidth=1.2;c.beginPath();c.arc(X,Y,4.2,0,2*PI);c.stroke();
+    spH.push({X,Y,k:s.k,kind});}}
+  tips=tips.filter(t=>SS.some(s=>s.k===t.k));
+  tips.forEach((t,i)=>{const s=SS.find(s=>s.k===t.k);let X,Y,lines;
+   if(t.kind==='pt'){const yv=yAt(s.y,t.t);X=p.px(t.t);Y=p.py(yv);lines=[`${s.l}${S.norm&&s.f!==1?' (normalizada)':''}`,`t = ${fmt(t.t)} s`,`y = ${fmt(yv)}`];}
+   else{const q=charPts(s)[t.kind];if(!q)return;X=p.px(q.x);Y=p.py(q.y);lines=q.lines;}
+   if(isFinite(X)&&isFinite(Y))drawTip(c,p,X,Y,lines,col(s.c),i);});
   if(!M.ry&&S.resp.ry)txt(c,'r→y impróprio',p.m.l+8,p.m.t+18,col('bad'));
   if(S.resp.ru&&!M.ru)txt(c,'r→u impróprio (C com mais zeros que polos)',p.m.l+8,p.m.t+34,col('bad'));},
- hover(x){const i=clamp(Math.round(x/M.t[M.t.length-1]*(M.t.length-1)),0,M.t.length-1);const parts=[`t = ${fmt(M.t[i])} s`];if(S.resp.ry&&M.ry)parts.push(`y = <b>${fmt(M.ry[i])}</b>`);if(S.resp.ru&&M.ru)parts.push(`u = ${fmt(M.ru[i])}`);if(S.resp.dy&&M.dy)parts.push(`d→y = ${fmt(M.dy[i])}`);setStatus(parts.join(' · '));}});
+ down(x,y,X,Y){for(let j=tipBox.length-1;j>=0;j--){const b=tipBox[j];if(X>=b.x0&&X<=b.x1&&Y>=b.y0&&Y<=b.y1){tips.splice(b.i,1);sp.draw();return true;}}
+  const h=hit(spH,X,Y);if(h){const j=tips.findIndex(t=>t.k===h.k&&t.kind===h.kind);if(j>=0)tips.splice(j,1);else tips.push({k:h.k,kind:h.kind});sp.draw();return true;}
+  let best=null,bd=7;const T=M.t,N=T.length-1,i0=Math.round(clamp(x/T[N],0,1)*N);
+  for(const s of series())for(let i=Math.max(0,i0-25);i<=Math.min(s.y.length-1,i0+25);i++){const d=Math.hypot(sp.px(T[i])-X,sp.py(s.y[i])-Y);if(d<bd){bd=d;best={k:s.k,t:T[i]};}}
+  if(best){tips.push({k:best.k,kind:'pt',t:best.t});sp.draw();return true;}
+  return false;},
+ menu(x,y,e){stepMenu(e);},
+ hover(x,y,X,Y){const h=hit(spH,X,Y);if(h){const s=series().find(s=>s.k===h.k),q=s&&charPts(s)[h.kind];if(q){setStatus(q.lines.join(' · ')+' — clique para fixar o rótulo');return;}}
+  const parts=[`t = ${fmt(x)} s`];for(const s of series())parts.push(`${s.l} = <b>${fmt(yAt(s.y,x))}</b>`);setStatus(parts.join(' · ')+' · clique na curva para marcar um ponto · botão direito: características');}});
+function showMenu(e,items){ctx.innerHTML=items.map((it,i)=>it==='-'?'<hr>':it.h?`<div class="h">${esc(it.h)}</div>`:`<button type="button" data-i="${i}"><span class="ck">${it.on?'✓':''}</span>${esc(it.t)}</button>`).join('');
+ ctx.querySelectorAll('button').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];closeMenu();it.f();});
+ ctx.style.display='block';const r=ctx.getBoundingClientRect();ctx.style.left=Math.max(4,Math.min(e.clientX,innerWidth-r.width-6))+'px';ctx.style.top=Math.max(4,Math.min(e.clientY,innerHeight-r.height-6))+'px';}
+function stepMenu(e){const tg=k=>()=>{S.chars[k]=!S.chars[k];save();sp.draw();};
+ showMenu(e,[{h:'Sistemas'},...RESP.map(([k,l])=>({t:`Resposta ${l}`,on:!!S.resp[k],f:()=>{S.resp[k]=!S.resp[k];$('#s'+k.toUpperCase()).checked=S.resp[k];sp.ay=true;save();upd();}})),
+  {h:'Características'},{t:'Resposta de pico (sobressinal)',on:S.chars.pk,f:tg('pk')},{t:'Tempo de acomodação',on:S.chars.ts,f:tg('ts')},{t:'Tempo de subida',on:S.chars.tr,f:tg('tr')},{t:'Regime permanente',on:S.chars.ss,f:tg('ss')},{t:'Opções das características…',f:openChar},
+  '-',{t:'Normalizar',on:S.norm,f:()=>{S.norm=!S.norm;sp.ay=true;save();upd();}},{t:'Grade',on:S.sgridT,f:()=>{S.sgridT=!S.sgridT;save();sp.draw();}},
+  {t:'Especificar tempo final…',f:()=>{$('#tfin').focus();$('#tfin').select();}},{t:'Apagar rótulos de dados',f:()=>{tips=[];sp.draw();}},
+  '-',{t:'Vista completa (auto-escala)',f:()=>{sp.reset();}},{t:'Eixos…',f:()=>$('#tStep [data-axes]').click()},{t:'Exportar PDF…',f:()=>$('#tStep [data-pdf]').click()},{t:'Requisitos de projeto…',f:()=>openReq()}]);}
+function openChar(){$('#chS').value=S.copt.st;$('#chR0').value=S.copt.r0;$('#chR1').value=S.copt.r1;$('#chE').textContent='';$('#dChar').showModal();}
 
 /* ---------- Nichols / closed-loop Bode ---------- */
 const p4=new Plot($('#p4'),{
@@ -755,7 +820,7 @@ function renderSide(){renderC();renderCL();
  const I=M.info;let s='';
  if(!M.stable)s='<span class="bad">Instável: sem características de regime</span>';
  else if(I){const chk=(v,lim,lt=true)=>num(lim)===null?'':(lt?(v<=lim):(v>=lim))?' <span class="ok">✓</span>':' <span class="bad">✗</span>';
-  s=`Sobressinal ${fmt(I.os,3)} %${chk(I.os,rq.sos)} · tr ${fmt(I.tr,3)} s${chk(I.tr,rq.str)} · ts(2%) ${fmt(I.ts,3)} s${chk(I.ts,rq.sts)} · pico ${fmt(I.pk,4)} @ ${fmt(I.tp,3)} s · y∞ ${fmt(I.dc,4)} · erro ${fmt((1-I.dc)*100,3)} %`;}
+  s=`Sobressinal ${fmt(I.os,3)} %${chk(I.os,rq.sos)} · tr ${fmt(I.tr,3)} s${chk(I.tr,rq.str)} · ts(${fmt(S.copt.st)}%) ${fmt(I.ts,3)} s${chk(I.ts,rq.sts)} · pico ${fmt(I.pk,4)} @ ${fmt(I.tp,3)} s · y∞ ${fmt(I.dc,4)} · erro ${fmt((1-I.dc)*100,3)} %`;}
  if(M.stepErr)s='<span class="bad">Erro ao simular o degrau: '+esc(M.stepErr)+'</span>';
  if(M.tfMan&&M.t[M.t.length-1]<M.tfAuto/10)s=`<span class="bad">t final fixo em ${fmt(M.t[M.t.length-1])} s, curto demais para esta malha (automático: ${fmt(M.tfAuto)} s).</span> <button type="button" id="tfAutoBtn">Usar automático</button><br>`+s;
  $('#stepInfo').innerHTML=s;
@@ -804,6 +869,9 @@ $('#bExp').onclick=()=>{const zl=[],pl=[];for(const e of S.C.els){const L=e.kind
  $('#dExp').showModal();};
 $('#expCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#expTxt').value);$('#expCopy').textContent='Copiado ✓';}catch(e){$('#expTxt').select();$('#expCopy').textContent='Selecionado: Ctrl+C';}setTimeout(()=>$('#expCopy').textContent='Copiar',1800);};
 $('#bHelp').onclick=()=>$('#dHelp').showModal();
+$('#chOk').onclick=ev=>{ev.preventDefault();const g=id=>parseFloat($(id).value.replace(',','.')),st=g('#chS'),r0=g('#chR0'),r1=g('#chR1');
+ if(!(st>0&&st<50)){$('#chE').textContent='Faixa de acomodação entre 0 e 50 %.';return;}if(!(r0>=0&&r1<=100&&r0<r1)){$('#chE').textContent='Subida: 0 ≤ de < até ≤ 100 %.';return;}
+ S.copt={st,r0,r1};save();$('#dChar').close();upd();};
 $('#bReset').onclick=()=>{try{localStorage.removeItem(KEY);}catch(e){}S.__reset=true;location.reload();};
 
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;
@@ -894,6 +962,7 @@ class PDFRec{
  restore(){const s=this.st.pop();if(!s)return;Object.assign(this,s);this.o.push('Q');}
  setLineDash(a){this.dash=[...a];}getLineDash(){return[...this.dash];}
  clearRect(){}
+ measureText(t){const fm=/([\d.]+)px/.exec(this.font);mctx.font=`${fm?fm[1]:12}px Helvetica, Arial, sans-serif`;return mctx.measureText(String(t));}
  beginPath(){this.path=[];}
  moveTo(x,y){const[p,q]=this.tp(x,y);this.path.push(`${pn(p)} ${pn(q)} m`);}
  lineTo(x,y){const[p,q]=this.tp(x,y);this.path.push(`${pn(p)} ${pn(q)} ${this.path.length?'l':'m'}`);}

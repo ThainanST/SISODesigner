@@ -36,6 +36,12 @@ Não precisa de instalação, servidor nem MATLAB. É um único arquivo `index.h
 - Respostas **r→y**, **r→u** (esforço de controle) e **d→y** (distúrbio na entrada da planta).
 - Características: sobressinal, tempo de subida (10–90 %), tempo de acomodação (2 %), pico, valor final e erro em regime.
 - Tempo final automático, calculado pelos polos dominantes, ou definido manualmente.
+- **Botão direito no gráfico**, como no MATLAB:
+  - **Sistemas**: liga e desliga r→y, r→u e d→y;
+  - **Características**: resposta de pico (com sobressinal), tempo de acomodação, tempo de subida e regime permanente, com marcador e linhas pontilhadas para cada resposta;
+  - **Opções das características**: faixa da acomodação (padrão 2 %) e limites da subida (padrão 10 a 90 %), com as mesmas definições do `stepinfo`;
+  - **Normalizar**, **Grade**, **Especificar tempo final**, **Vista completa**, **Eixos**, **Exportar PDF** e **Requisitos**.
+- **Rótulos de dados**: clique num marcador para fixar um rótulo com o valor (por exemplo, amplitude, sobressinal e tempo do pico), ou clique em qualquer ponto da curva para marcar t e y. Clique no rótulo para apagá-lo. Os rótulos também saem no PDF.
 
 ### Requisitos de projeto
 As regiões proibidas aparecem sombreadas em amarelo, como no MATLAB:
