@@ -4,6 +4,8 @@ Ferramenta interativa de projeto de controladores SISO que roda inteiramente no 
 
 Não precisa de instalação, servidor nem MATLAB. É um único arquivo `index.html`, sem dependências.
 
+**▶ Acesse online: [thainanst.github.io/SISODesigner](https://thainanst.github.io/SISODesigner/)**
+
 ![Captura de tela do SISO Designer](docs/screenshot.png)
 
 ## Recursos
@@ -55,10 +57,16 @@ Cada requisito mostra se está atendido (✓) ou não (✗).
 ## Como usar
 
 ### Online
-Publique o repositório no **GitHub Pages** (Settings → Pages → branch `main`, pasta raiz) e acesse `https://<usuário>.github.io/<repositório>/`.
+Acesse **[https://thainanst.github.io/SISODesigner/](https://thainanst.github.io/SISODesigner/)**. Funciona em qualquer navegador moderno, também em tablet.
+
+Código-fonte: [github.com/ThainanST/SISODesigner](https://github.com/ThainanST/SISODesigner).
 
 ### Localmente
-Baixe o `index.html` e abra no navegador. Não precisa de servidor.
+Clone o repositório e abra o `index.html` no navegador. Não precisa de servidor.
+
+```bash
+git clone https://github.com/ThainanST/SISODesigner.git
+```
 
 ### Entrada de funções de transferência
 Os campos G(s), H(s) e F(s) aceitam três formatos:
