@@ -1,0 +1,139 @@
+# SISO Designer
+
+Ferramenta interativa de projeto de controladores SISO que roda inteiramente no navegador. É um equivalente funcional do **Control System Designer** (`sisotool`) do MATLAB: lugar das raízes, Bode e Nichols editáveis por arraste, resposta ao degrau em malha fechada atualizada em tempo real, requisitos de projeto e exportação para MATLAB.
+
+Não precisa de instalação, servidor nem MATLAB. É um único arquivo `index.html`, sem dependências.
+
+![Captura de tela do SISO Designer](docs/screenshot.png)
+
+## Recursos
+
+### Arquitetura da malha
+- Blocos **F** (pré-filtro), **C** (compensador), **G** (planta) e **H** (sensor).
+- **Configuração 1**: C no ramo direto.
+- **Configuração 2**: C no ramo de realimentação.
+
+### Editor do lugar das raízes
+- Arraste os **polos de malha fechada** (quadrados magenta) ao longo do lugar para mudar o ganho K.
+- Arraste os **polos e zeros do compensador** (× e ○ vermelhos) para mover a dinâmica. Os pares complexos se movem junto com o conjugado.
+- Clique direito para adicionar polo real, par de polos complexos, integrador, zero real, par de zeros complexos, diferenciador, avanço (lead), atraso (lag) ou notch.
+- Grade ζ/ωn opcional (equivalente ao `sgrid`).
+- Ganho negativo desenha o lugar complementar.
+
+### Editor de Bode de malha aberta (L = C·G·H)
+- Arraste a curva de magnitude para cima ou para baixo para mudar o ganho.
+- Arraste os marcadores do compensador: na horizontal muda ω; na vertical muda ζ dos pares complexos.
+- Margem de ganho e margem de fase com as frequências de cruzamento, marcadas no gráfico.
+- Indicação de malha fechada estável ou instável, calculada pelos polos de malha fechada e não só pelas margens.
+
+### Nichols e Bode de malha fechada
+- **Nichols** de malha aberta com contornos de |T| constante (equivalente ao `ngrid`) e ganho ajustável por arraste.
+- **Bode de malha fechada** r→y, com a banda de −3 dB.
+
+### Resposta ao degrau
+- Respostas **r→y**, **r→u** (esforço de controle) e **d→y** (distúrbio na entrada da planta).
+- Características: sobressinal, tempo de subida (10–90 %), tempo de acomodação (2 %), pico, valor final e erro em regime.
+- Tempo final automático, calculado pelos polos dominantes, ou definido manualmente.
+
+### Requisitos de projeto
+As regiões proibidas aparecem sombreadas em amarelo, como no MATLAB:
+- **Lugar das raízes**: tempo de acomodação, sobressinal (convertido em ζ mínimo), ζ mínimo e ωn mínimo e máximo.
+- **Degrau**: sobressinal, tempo de subida e tempo de acomodação.
+- **Bode**: margem de fase e margem de ganho mínimas.
+
+Cada requisito mostra se está atendido (✓) ou não (✗).
+
+### Outros
+- **Editor do compensador** em forma zpk: ganho e tabela de polos e zeros, com ζ e ωn editáveis.
+- **Desfazer/refazer** (Ctrl+Z / Ctrl+Y).
+- **Designs guardados**, com sobreposição da resposta ao degrau para comparar.
+- **Sintonia PID por margem de fase**: P, PI, PD e PID com filtro derivativo N.
+- **Exportação para MATLAB**: gera `tf`, `zpk`, `feedback`, `margin`, `stepinfo` e `sisotool(G, C, H, F)` para abrir o mesmo design no MATLAB.
+- **Persistência local**: o estado fica salvo no navegador (`localStorage`).
+- **Exemplos prontos**: planta clássica, motor CC, sistema oscilatório, pêndulo instável, fase não mínima, duplo integrador, conversor buck e planta térmica com atraso aproximado por Padé.
+
+## Como usar
+
+### Online
+Publique o repositório no **GitHub Pages** (Settings → Pages → branch `main`, pasta raiz) e acesse `https://<usuário>.github.io/<repositório>/`.
+
+### Localmente
+Baixe o `index.html` e abra no navegador. Não precisa de servidor.
+
+### Entrada de funções de transferência
+Os campos G(s), H(s) e F(s) aceitam três formatos:
+
+| Formato | Exemplo |
+|---|---|
+| Expressão em `s` | `10/(s*(s+2)*(s+10))`, `(-s+1)/((s+1)*(s+2))`, `1/s^2` |
+| Coeficientes (estilo MATLAB) | `tf([1 2], [1 3 2])` |
+| Zeros, polos e ganho | `zpk([-1+2i -1-2i], [0 -3], 2)` |
+
+Multiplicação implícita (`2s`), potências inteiras (inclusive negativas) e números em notação científica (`1e-8`) são aceitos.
+
+### Interações
+
+| Ação | Como |
+|---|---|
+| Mudar o ganho | Arrastar um quadrado magenta no lugar das raízes, ou a curva no Bode ou no Nichols |
+| Mover polo/zero do compensador | Arrastar o marcador vermelho |
+| Adicionar dinâmica | Botões da barra superior e clique no gráfico, clique direito, ou o painel do compensador |
+| Apagar polo/zero | Modo **Apagar** e clique, ou ✕ na tabela |
+| Zoom | Roda do mouse (Shift + roda: só o eixo horizontal) |
+| Mover a vista | Arrastar em área vazia |
+| Auto-escala | Duplo clique no gráfico |
+| Maximizar um gráfico | Botão ⤢ no canto do painel |
+| Voltar ao modo Arrastar | Esc |
+
+## Métodos numéricos
+
+Tudo é calculado em JavaScript puro, sem bibliotecas externas.
+
+- **Raízes de polinômios**: método de Aberth–Ehrlich. No lugar das raízes, cada passo de ganho parte das raízes do passo anterior, o que mantém a continuidade dos ramos. Os ramos são associados por menor distância.
+- **Lugar das raízes**: ganho em escala logarítmica, com refinamento adaptativo onde os ramos se movem rápido, como perto de pontos de separação.
+- **Resposta em frequência**: avaliação direta de L(jω) em grade logarítmica, com pontos extras perto de polos e zeros pouco amortecidos. A fase é desdobrada e ancorada pelo número de integradores ou diferenciadores.
+- **Margens**: interpolação dos cruzamentos de 0 dB e de −180° + k·360°.
+- **Resposta ao degrau**: realização em forma canônica controlável e discretização **exata por ZOH**, com exponencial de matriz por Padé (6,6) e *scaling and squaring*. Funciona bem mesmo com sistemas rígidos (*stiff*), como conversores chaveados.
+- **Sintonia PID**: impõe L(jωc) = 1∠(−180° + MF). O PID usa Ti = 4·Td (zero duplo); o ganho é recalculado depois de incluir o filtro derivativo.
+
+## Validação
+
+Planta `1/(s(s+1)(s+5))` com K = 1:
+
+| Grandeza | SISO Designer | Valor analítico |
+|---|---|---|
+| Margem de ganho | 29,5 dB | 20·log₁₀(30) = 29,54 dB |
+| Frequência de cruzamento de fase | 2,24 rad/s | √5 = 2,236 rad/s |
+
+Para conferir qualquer design no MATLAB, use o botão **Exportar** e rode o script gerado.
+
+## Limitações
+
+Em relação ao Control System Designer do MATLAB, ainda não há:
+- sistemas em tempo discreto (plano z);
+- atraso de transporte exato (use aproximação de Padé na própria expressão da planta);
+- sintonia por LQG, IMC ou otimização;
+- múltiplas malhas e sistemas MIMO;
+- importação direta do workspace do MATLAB.
+
+## Projetos relacionados
+
+- [python-control](https://github.com/python-control/python-control): biblioteca Python com uma função `control.sisotool` inspirada no MATLAB.
+- [Interactive Root Locus (Georgia Tech)](https://bonnie.ece.gatech.edu/book/OnlineDemos/InteractiveRootLocus/applet.html): applet de lugar das raízes com polos e zeros arrastáveis.
+
+## Estrutura
+
+```
+index.html       aplicação completa (HTML, CSS e JavaScript)
+README.md        este arquivo
+docs/
+  screenshot.png captura de tela usada no README
+```
+
+## Licença
+
+A definir.
+
+---
+
+MATLAB, Simulink e Control System Designer são marcas registradas da The MathWorks, Inc. Este projeto é independente e não tem vínculo com a MathWorks.
