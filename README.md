@@ -45,13 +45,25 @@ As regiões proibidas aparecem sombreadas em amarelo, como no MATLAB:
 
 Cada requisito mostra se está atendido (✓) ou não (✗).
 
+### Compensador nas formas zpk e PID
+- **Aba Polos e zeros**: ganho e tabela de polos e zeros, com ζ e ωn editáveis.
+- **Aba PID**: mostra e edita o mesmo C(s) como PID, em duas formas:
+  - **paralela**: C(s) = Kp + Ki/s + Kd·s/(Tf·s + 1);
+  - **padrão (ISA)**: C(s) = Kp·(1 + 1/(Ti·s) + Td·s/((Td/N)·s + 1)).
+- As duas abas ficam sincronizadas: arrastar um polo ou zero atualiza Kp, Ki, Kd e Tf, e editar Kp, Ki, Kd e Tf move os polos e zeros. P, PI, PD, PID ideal e PID com filtro são reconhecidos automaticamente; compensadores lead também aparecem como PD com filtro.
+
+### Eixos e exportação de figuras
+- **Auto** em cada gráfico liga ou desliga a auto-escala contínua. Zoom e movimento desligam a auto-escala só daquele gráfico, e a vista fica fixa enquanto você arrasta polos e ganhos.
+- **Eixos…**: limites x e y digitados à mão (no Bode, o eixo de frequência é compartilhado por magnitude e fase).
+- **Auto-escala tudo** na barra superior.
+- **PDF**: exporta cada figura em **PDF vetorial recortado**, com largura, altura (cm) e fonte (pt) escolhidas, fundo branco e cores do tema claro, pronto para `\includegraphics` no LaTeX. O zoom atual é mantido.
+
 ### Outros
-- **Editor do compensador** em forma zpk: ganho e tabela de polos e zeros, com ζ e ωn editáveis.
 - **Desfazer/refazer** (Ctrl+Z / Ctrl+Y).
 - **Designs guardados**, com sobreposição da resposta ao degrau para comparar.
 - **Sintonia PID por margem de fase**: P, PI, PD e PID com filtro derivativo N.
-- **Exportação para MATLAB**: gera `tf`, `zpk`, `feedback`, `margin`, `stepinfo` e `sisotool(G, C, H, F)` para abrir o mesmo design no MATLAB.
-- **Persistência local**: o estado fica salvo no navegador (`localStorage`).
+- **Exportação para MATLAB**: gera `tf`, `zpk`, `pid`/`pidstd` (quando C é um PID), `feedback`, `margin`, `stepinfo` e `sisotool(G, C, H, F)` para abrir o mesmo design no MATLAB.
+- **Persistência local**: o projeto fica salvo no navegador (`localStorage`, separado em cada navegador). Um estado salvo inválido é descartado ao abrir; **Ajuda → Restaurar padrões** apaga tudo. A versão aparece no topo da página (ex.: v1.3): se ela não bater com a do repositório, recarregue com Ctrl+Shift+R.
 - **Exemplos prontos**: planta clássica, motor CC, sistema oscilatório, pêndulo instável, fase não mínima, duplo integrador, conversor buck e planta térmica com atraso aproximado por Padé.
 
 ## Como usar
@@ -89,9 +101,12 @@ Multiplicação implícita (`2s`), potências inteiras (inclusive negativas) e n
 | Apagar polo/zero | Modo **Apagar** e clique, ou ✕ na tabela |
 | Zoom | Roda do mouse (Shift + roda: só o eixo horizontal) |
 | Mover a vista | Arrastar em área vazia |
-| Auto-escala | Duplo clique no gráfico |
+| Auto-escala | Botão **Auto** do gráfico, **Auto-escala tudo**, ou duplo clique em área vazia |
+| Limites manuais | Botão **Eixos…** |
+| Exportar figura | Botão **PDF** (PDF vetorial para LaTeX) |
 | Maximizar um gráfico | Botão ⤢ no canto do painel |
 | Voltar ao modo Arrastar | Esc |
+| Apagar o projeto salvo no navegador | **Ajuda → Restaurar padrões** |
 
 ## Métodos numéricos
 
@@ -115,6 +130,26 @@ Planta `1/(s(s+1)(s+5))` com K = 1:
 
 Para conferir qualquer design no MATLAB, use o botão **Exportar** e rode o script gerado.
 
+## Testes
+
+A pasta `tests/` tem testes automáticos que abrem o `index.html` num Chromium sem janela e conferem:
+- números conhecidos (margens e resposta ao degrau da planta clássica, ganho crítico K = 30);
+- o leitor de funções de transferência (`s`, `tf`, `zpk`);
+- a conversão PID ⇄ polos e zeros nas formas paralela e padrão, a sintonia PI e a exportação para MATLAB;
+- interações: arrastar um polo de malha fechada, menu de contexto, desfazer, zoom que não se perde, eixos manuais;
+- o layout do gráfico de degrau em três larguras de tela;
+- a exportação dos quatro gráficos em PDF (estrutura do arquivo e tamanho da página).
+
+Para rodar:
+
+```bash
+pip install -r tests/requirements.txt
+python -m playwright install chromium
+pytest tests -v
+```
+
+O GitHub Actions (`.github/workflows/testes.yml`) roda os mesmos testes a cada push.
+
 ## Limitações
 
 Em relação ao Control System Designer do MATLAB, ainda não há:
@@ -132,10 +167,12 @@ Em relação ao Control System Designer do MATLAB, ainda não há:
 ## Estrutura
 
 ```
-index.html       aplicação completa (HTML, CSS e JavaScript)
-README.md        este arquivo
-docs/
-  screenshot.png captura de tela usada no README
+index.html                  aplicação completa (HTML, CSS e JavaScript)
+README.md                   este arquivo
+docs/screenshot.png         captura de tela usada no README
+tests/test_siso.py          testes automáticos (pytest + Playwright)
+tests/requirements.txt      dependências dos testes
+.github/workflows/testes.yml  roda os testes no GitHub Actions
 ```
 
 ## Licença

@@ -32,12 +32,14 @@ input,select{background:var(--field);border:1px solid var(--line);border-radius:
 .grp button{background:transparent;border:0;color:#d8dcf0;border-radius:6px}
 .grp button:hover{background:#24336b}.grp button.on{background:#e8452c;color:#fff}
 .grp button:disabled{opacity:.4}
-.app{display:grid;grid-template-columns:330px minmax(0,1fr);gap:8px;padding:8px;height:calc(100vh - 54px - 30px)}
-#status{position:fixed;left:0;right:0;bottom:0;height:30px;background:var(--band);color:#c9cee6;font:13px/30px 'Red Hat Mono',monospace;padding:0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+.top{flex:none}
+.app{display:grid;grid-template-columns:330px minmax(0,1fr);gap:8px;padding:8px;flex:1;min-height:0}
+#status{flex:none;height:30px;background:var(--band);color:#c9cee6;font:13px/30px 'Red Hat Mono',monospace;padding:0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #status b{color:#f7e463;font-weight:500}
 </style>
 <header class="top">
- <h1>SISO Designer<small>lugar das raízes · Bode · Nichols · degrau</small></h1>
+ <h1>SISO Designer<small>v1.3 · lugar das raízes · Bode · Nichols · degrau</small></h1>
  <nav id="tools">
   <div class="grp" role="group" aria-label="Modo de edição">
    <button data-mode="drag" class="on" title="Arrastar polos, zeros e ganho (Esc)">Arrastar</button>
@@ -48,6 +50,7 @@ input,select{background:var(--field);border:1px solid var(--line);border-radius:
    <button data-mode="del" title="Clique num polo/zero do compensador para apagar">Apagar</button>
   </div>
   <div class="grp"><button id="undo" title="Ctrl+Z">↶ Desfazer</button><button id="redo" title="Ctrl+Y">↷ Refazer</button></div>
+  <div class="grp"><button id="bAuto" title="Auto-escala em todos os gráficos">Auto-escala tudo</button></div>
   <div class="grp"><button id="bReq">Requisitos</button><button id="bPid">Sintonia PID</button><button id="bExp">Exportar</button><button id="bHelp">Ajuda</button></div>
  </nav>
 </header>
@@ -76,6 +79,12 @@ td .x{min-height:26px;padding:0 7px;color:var(--bad)}
 #designs li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #designs li button{min-height:26px;padding:0 7px;font-size:13px}
 .hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+.seg{display:flex;gap:2px;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:2px;margin:0 0 6px}
+.seg button{flex:1;border:0;background:transparent;min-height:28px;border-radius:6px;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+.pidEq{font:13px 'Red Hat Mono',monospace;color:var(--mute);margin:2px 0 4px;overflow-wrap:anywhere}
+#pidF label{grid-template-columns:96px minmax(0,1fr)}
+.cexp .pl{display:block;color:var(--mute);margin-top:4px}
 </style>
 <aside id="side">
  <section>
@@ -86,21 +95,30 @@ td .x{min-height:26px;padding:0 7px;color:var(--bad)}
  <section>
   <h2>Sistemas</h2>
   <label>Exemplo<select id="preset"></select></label>
-  <label>G(s) planta<input id="inG" spellcheck="false"></label><div class="tf" id="shG"></div>
-  <label>H(s) sensor<input id="inH" spellcheck="false"></label>
-  <label>F(s) pré-filtro<input id="inF" spellcheck="false"></label>
+  <label>G(s) planta<input autocomplete="off" id="inG" spellcheck="false"></label><div class="tf" id="shG"></div>
+  <label>H(s) sensor<input autocomplete="off" id="inH" spellcheck="false"></label>
+  <label>F(s) pré-filtro<input autocomplete="off" id="inF" spellcheck="false"></label>
   <p class="err" id="err"></p>
   <p class="hint">Aceita <span class="mono">10/(s*(s+2))</span>, <span class="mono">tf([1 2],[1 3 2])</span> ou <span class="mono">zpk([-1],[0 -2],5)</span>.</p>
  </section>
  <section>
   <h2>Compensador C(s)</h2>
   <div class="cexp" id="cexp"></div>
-  <label>Ganho K<input id="inK" inputmode="decimal" spellcheck="false"></label>
+  <div class="seg" role="tablist"><button type="button" data-cv="zpk">Polos e zeros</button><button type="button" data-cv="pid">PID</button></div>
+  <div id="cvPid" hidden>
+   <label>Forma<select id="pidForm"><option value="par">Paralela</option><option value="std">Padrão (ISA)</option></select></label>
+   <div class="pidEq" id="pidEq"></div>
+   <div id="pidF"></div>
+   <p class="hint" id="pidMsg"></p>
+  </div>
+  <div id="cvZpk">
+  <label>Ganho K<input autocomplete="off" id="inK" inputmode="decimal" spellcheck="false"></label>
   <div class="addrow"><select id="addSel" aria-label="Dinâmica a adicionar">
    <option value="pole">Polo real</option><option value="cpole">Par de polos complexos</option><option value="int">Integrador</option>
    <option value="zero">Zero real</option><option value="czero">Par de zeros complexos</option><option value="dif">Diferenciador</option>
    <option value="lead">Avanço (lead)</option><option value="lag">Atraso (lag)</option><option value="notch">Notch</option></select><button id="addBtn">Adicionar</button></div>
   <table><thead><tr><th>Tipo</th><th>Local / ζ</th><th>ωn</th><th></th></tr></thead><tbody id="ctab"></tbody></table>
+  </div>
  </section>
  <section>
   <h2>Polos de malha fechada</h2>
@@ -117,26 +135,30 @@ td .x{min-height:26px;padding:0 7px;color:var(--bad)}
 <style>
 #tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;min-height:0}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden;min-height:0}
-.tile header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px;cursor:default}
+.tile header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px;cursor:default}
 .tile header b{font:700 14px 'Red Hat Display',sans-serif}
 .tile header label{display:flex;align-items:center;gap:4px;color:var(--mute)}
-.tile header input[type=text]{width:110px;min-height:26px;padding:2px 6px}
+.tile header input[type=checkbox]{min-height:0;margin:0}
+.tile header input[type=text]{width:74px;min-height:26px;padding:2px 6px}
 .tile header select{min-height:26px;padding:1px 6px;font-weight:600}
 .tile header .info{font:13px 'Red Hat Mono',monospace;color:var(--mute)}
-.tile header .mx{margin-left:auto;min-height:24px;padding:0 8px}
+.axb{position:absolute;top:6px;right:8px;z-index:3;display:flex;gap:3px;opacity:.55;transition:opacity .15s}
+.tile:hover .axb,.axb:focus-within{opacity:1}
+.axb button{min-height:26px;padding:0 7px;font-size:13px;background:var(--panel)}
+.axb button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .pb{flex:1;position:relative;min-height:0}
 .pb canvas{position:absolute;inset:0;touch-action:none}
-.pb2{flex:1;display:grid;grid-template-rows:1fr 1fr;min-height:0}
+.pb2{flex:1;display:grid;grid-template-rows:1fr 1fr;min-height:0;position:relative}
 .tile footer{font:13px 'Red Hat Mono',monospace;color:var(--mute);padding:4px 10px;border-top:1px solid var(--line);min-height:26px}
 .ok{color:var(--ok)}.bad{color:var(--bad)}
-.tile.max{position:fixed;inset:62px 8px 38px;z-index:20;box-shadow:0 10px 40px rgba(0,0,0,.35)}
-@media (max-width:960px){.app{grid-template-columns:minmax(0,1fr);height:auto;padding-bottom:40px}#tiles{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.tile{height:430px}#side{order:2}}
+.tile.max{position:fixed;inset:8px;z-index:20;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+@media (max-width:960px){body{height:auto}#status{position:sticky;bottom:0}.app{grid-template-columns:minmax(0,1fr)}#tiles{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.tile{height:430px}#side{order:2}}
 </style>
 <main id="tiles">
- <div class="tile" id="tRL"><header><b>Lugar das raízes</b><span class="info" id="rlInfo"></span><label><input type="checkbox" id="sgrid"> grade ζ/ωn</label><button class="mx" title="Maximizar">⤢</button></header><div class="pb" id="pRL"></div></div>
- <div class="tile" id="tBode"><header><b>Bode de malha aberta</b><span class="info" id="bInfo"></span><button class="mx" title="Maximizar">⤢</button></header><div class="pb2"><div class="pb" id="pMag"></div><div class="pb" id="pPh"></div></div><footer id="bFoot"></footer></div>
- <div class="tile" id="tStep"><header><b>Degrau em malha fechada</b><label><input type="checkbox" id="sRY" checked> r→y</label><label><input type="checkbox" id="sRU"> r→u</label><label><input type="checkbox" id="sDY"> d→y</label><input type="text" id="tfin" placeholder="t final: auto" aria-label="Tempo final"><button class="mx" title="Maximizar">⤢</button></header><div class="pb" id="pStep"></div><footer id="stepInfo"></footer></div>
- <div class="tile" id="t4"><header><select id="sel4" aria-label="Gráfico"><option value="nichols">Nichols de malha aberta</option><option value="clbode">Bode de malha fechada r→y</option></select><span class="info" id="n4"></span><button class="mx" title="Maximizar">⤢</button></header><div class="pb" id="p4"></div></div>
+ <div class="tile" id="tRL"><header><b>Lugar das raízes</b><span class="info" id="rlInfo"></span><label><input type="checkbox" autocomplete="off" id="sgrid"> grade ζ/ωn</label><span class="axb"><button data-auto title="Auto-escala contínua (destacado = ligada)">Auto</button><button data-axes title="Definir limites dos eixos">Eixos…</button><button data-pdf title="Exportar figura em PDF vetorial">PDF</button><button class="mx" title="Maximizar">⤢</button></span></header><div class="pb" id="pRL"></div></div>
+ <div class="tile" id="tBode"><header><b>Bode de malha aberta</b><span class="info" id="bInfo"></span><span class="axb"><button data-auto title="Auto-escala contínua (destacado = ligada)">Auto</button><button data-axes title="Definir limites dos eixos">Eixos…</button><button data-pdf title="Exportar figura em PDF vetorial">PDF</button><button class="mx" title="Maximizar">⤢</button></span></header><div class="pb2"><div class="pb" id="pMag"></div><div class="pb" id="pPh"></div></div><footer id="bFoot"></footer></div>
+ <div class="tile" id="tStep"><header><b>Degrau MF</b><label><input type="checkbox" autocomplete="off" id="sRY" checked> r→y</label><label><input type="checkbox" autocomplete="off" id="sRU"> r→u</label><label><input type="checkbox" autocomplete="off" id="sDY"> d→y</label><input type="text" id="tfin" autocomplete="off" placeholder="t final" title="Tempo final da simulação (vazio = automático)" aria-label="Tempo final"><span class="axb"><button data-auto title="Auto-escala contínua (destacado = ligada)">Auto</button><button data-axes title="Definir limites dos eixos">Eixos…</button><button data-pdf title="Exportar figura em PDF vetorial">PDF</button><button class="mx" title="Maximizar">⤢</button></span></header><div class="pb" id="pStep"></div><footer id="stepInfo"></footer></div>
+ <div class="tile" id="t4"><header><select id="sel4" aria-label="Gráfico"><option value="nichols">Nichols de malha aberta</option><option value="clbode">Bode de malha fechada r→y</option></select><span class="info" id="n4"></span><span class="axb"><button data-auto title="Auto-escala contínua (destacado = ligada)">Auto</button><button data-axes title="Definir limites dos eixos">Eixos…</button><button data-pdf title="Exportar figura em PDF vetorial">PDF</button><button class="mx" title="Maximizar">⤢</button></span></header><div class="pb" id="p4"></div></div>
 </main>
 </div>
 <div id="status">Pronto. Arraste os quadrados magenta no lugar das raízes para mudar o ganho.</div>
@@ -156,6 +178,8 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 dialog .acts .pri{background:var(--accent);border-color:var(--accent);color:#fff}
 dialog textarea{width:100%;height:260px;font:13px 'Red Hat Mono',monospace;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
 dialog ul{padding-left:18px;margin:6px 0}dialog li{margin:3px 0}
+.axr{display:grid;grid-template-columns:minmax(0,1fr) 96px 96px 64px;gap:6px;align-items:center;margin:5px 0;font-size:14px}
+.axr.hd{color:var(--mute);font-size:13px}.axr label{display:flex;gap:4px;align-items:center}
 </style>
 <div id="ctx"></div>
 
@@ -163,18 +187,18 @@ dialog ul{padding-left:18px;margin:6px 0}dialog li{margin:3px 0}
  <h3>Requisitos de projeto</h3>
  <p class="hint">Deixe em branco para desativar. As regiões proibidas aparecem sombreadas em amarelo, como no MATLAB.</p>
  <h4>Lugar das raízes</h4>
- <div class="row"><span>Tempo de acomodação máx. ts (2 %, σ ≥ 4/ts) [s]</span><input id="rq_ts"></div>
- <div class="row"><span>Sobressinal máx. [%] → ζ mínimo</span><input id="rq_os"></div>
- <div class="row"><span>Amortecimento mínimo ζ</span><input id="rq_z"></div>
- <div class="row"><span>Frequência natural mínima ωn [rad/s]</span><input id="rq_wl"></div>
- <div class="row"><span>Frequência natural máxima ωn [rad/s]</span><input id="rq_wh"></div>
+ <div class="row"><span>Tempo de acomodação máx. ts (2 %, σ ≥ 4/ts) [s]</span><input autocomplete="off" id="rq_ts"></div>
+ <div class="row"><span>Sobressinal máx. [%] → ζ mínimo</span><input autocomplete="off" id="rq_os"></div>
+ <div class="row"><span>Amortecimento mínimo ζ</span><input autocomplete="off" id="rq_z"></div>
+ <div class="row"><span>Frequência natural mínima ωn [rad/s]</span><input autocomplete="off" id="rq_wl"></div>
+ <div class="row"><span>Frequência natural máxima ωn [rad/s]</span><input autocomplete="off" id="rq_wh"></div>
  <h4>Resposta ao degrau r→y (valor final 1)</h4>
- <div class="row"><span>Sobressinal máx. [%]</span><input id="rq_sos"></div>
- <div class="row"><span>Tempo de subida máx. 10–90 % [s]</span><input id="rq_str"></div>
- <div class="row"><span>Tempo de acomodação máx. 2 % [s]</span><input id="rq_sts"></div>
+ <div class="row"><span>Sobressinal máx. [%]</span><input autocomplete="off" id="rq_sos"></div>
+ <div class="row"><span>Tempo de subida máx. 10–90 % [s]</span><input autocomplete="off" id="rq_str"></div>
+ <div class="row"><span>Tempo de acomodação máx. 2 % [s]</span><input autocomplete="off" id="rq_sts"></div>
  <h4>Bode de malha aberta</h4>
- <div class="row"><span>Margem de fase mínima [°]</span><input id="rq_pm"></div>
- <div class="row"><span>Margem de ganho mínima [dB]</span><input id="rq_gm"></div>
+ <div class="row"><span>Margem de fase mínima [°]</span><input autocomplete="off" id="rq_pm"></div>
+ <div class="row"><span>Margem de ganho mínima [dB]</span><input autocomplete="off" id="rq_gm"></div>
  <div class="acts"><button value="cancel">Cancelar</button><button id="rqOk" value="ok" class="pri">Aplicar</button></div>
 </form></dialog>
 
@@ -182,9 +206,9 @@ dialog ul{padding-left:18px;margin:6px 0}dialog li{margin:3px 0}
  <h3>Sintonia PID (por margem de fase)</h3>
  <p class="hint">Escolhe os parâmetros para que L(jωc) = 1∠(−180° + MF). O PID usa Ti = 4·Td (zero duplo) e filtro derivativo N. Substitui o compensador atual.</p>
  <div class="row"><span>Tipo</span><select id="pdT"><option>PID</option><option>PI</option><option>PD</option><option>P</option></select></div>
- <div class="row"><span>Frequência de cruzamento ωc [rad/s]</span><input id="pdW"></div>
- <div class="row"><span>Margem de fase desejada [°]</span><input id="pdM" value="60"></div>
- <div class="row"><span>Filtro derivativo N</span><input id="pdN" value="10"></div>
+ <div class="row"><span>Frequência de cruzamento ωc [rad/s]</span><input autocomplete="off" id="pdW"></div>
+ <div class="row"><span>Margem de fase desejada [°]</span><input autocomplete="off" id="pdM" value="60"></div>
+ <div class="row"><span>Filtro derivativo N</span><input autocomplete="off" id="pdN" value="10"></div>
  <p class="err" id="pdE"></p>
  <div class="acts"><button value="cancel">Cancelar</button><button id="pdOk" class="pri">Sintonizar</button></div>
 </form></dialog>
@@ -195,6 +219,25 @@ dialog ul{padding-left:18px;margin:6px 0}dialog li{margin:3px 0}
  <div class="acts"><button type="button" id="expCopy">Copiar</button><button value="ok" class="pri">Fechar</button></div>
 </form></dialog>
 
+<dialog id="dAx"><form method="dialog">
+ <h3 id="axT">Eixos</h3>
+ <p class="hint">Desmarque “auto” para fixar os limites. Com “auto” marcado o eixo se ajusta sozinho quando o projeto muda.</p>
+ <div id="axBody"></div>
+ <p class="err" id="axE"></p>
+ <div class="acts"><button value="cancel">Cancelar</button><button id="axOk" class="pri">Aplicar</button></div>
+</form></dialog>
+
+<dialog id="dFig"><form method="dialog">
+ <h3 id="figT">Exportar figura em PDF</h3>
+ <p class="hint">PDF vetorial recortado no tamanho exato da figura, com fundo branco e cores do tema claro. Mantém o zoom atual. No LaTeX: <span class="mono">\includegraphics{arquivo.pdf}</span> (sem reescalar, o texto fica no tamanho escolhido).</p>
+ <div class="row"><span>Largura [cm]</span><input autocomplete="off" id="fgW" inputmode="decimal"></div>
+ <div class="row"><span>Altura [cm]</span><input autocomplete="off" id="fgH" inputmode="decimal"></div>
+ <div class="row"><span>Tamanho da fonte [pt]</span><input autocomplete="off" id="fgF" inputmode="decimal"></div>
+ <div class="row"><span>Nome do arquivo</span><input autocomplete="off" id="fgN" spellcheck="false"></div>
+ <p class="err" id="fgE"></p>
+ <div class="acts"><button value="cancel">Cancelar</button><button id="fgOk" class="pri">Baixar PDF</button></div>
+</form></dialog>
+
 <dialog id="dHelp"><form method="dialog">
  <h3>Como usar (equivalências com o sisotool)</h3>
  <ul>
@@ -202,13 +245,17 @@ dialog ul{padding-left:18px;margin:6px 0}dialog li{margin:3px 0}
   <li><b>Polos/zeros do compensador</b> (vermelho ×, azul ○ grandes): arraste no lugar das raízes; no Bode o arraste horizontal muda ω e o vertical muda ζ dos pares complexos.</li>
   <li><b>Adicionar dinâmica</b>: botões da barra superior e clique no gráfico, clique direito em qualquer editor, ou o seletor do painel do compensador.</li>
   <li><b>Apagar</b>: modo Apagar e clique no polo/zero, ou ✕ na tabela.</li>
-  <li><b>Zoom</b>: roda do mouse. <b>Mover</b>: arraste em área vazia. <b>Auto-escala</b>: duplo clique.</li>
+  <li><b>Zoom</b>: roda do mouse (Shift + roda: só eixo x). <b>Mover</b>: arraste em área vazia. Zoom e movimento desligam a auto-escala daquele gráfico, que fica fixo até você clicar em <b>Auto</b>.</li>
+  <li><b>Eixos…</b>: limites x e y digitados à mão. <b>Auto</b>: liga a auto-escala contínua. <b>Auto-escala tudo</b> na barra superior. Duplo clique em área vazia também reaplica a auto-escala.</li>
+  <li><b>PDF</b>: exporta a figura em PDF vetorial recortado, no tamanho e fonte escolhidos, pronto para o LaTeX.</li>
+  <li><b>PID</b>: aba do compensador para ver e editar C(s) como Kp, Ki, Kd, Tf (forma paralela) ou Kp, Ti, Td, N (padrão).</li>
   <li><b>Requisitos</b>: regiões amarelas são proibidas (como “Design Requirements” do MATLAB).</li>
   <li>Plantas instáveis, de fase não mínima e ganho negativo (K &lt; 0 desenha o lugar complementar) são suportados.</li>
   <li><b>Não incluído</b>: tempo discreto, atraso de transporte, LQG/IMC/otimização, múltiplas malhas.</li>
   <li>Atalhos: Ctrl+Z, Ctrl+Y, Esc volta ao modo Arrastar.</li>
  </ul>
- <div class="acts"><button value="ok" class="pri">OK</button></div>
+ <p class="hint">Versão 1.3. O projeto atual fica salvo neste navegador. Se algo parecer estranho, restaure os padrões; se a página parecer antiga, recarregue com Ctrl+Shift+R.</p>
+ <div class="acts"><button type="button" id="bReset">Restaurar padrões</button><button value="ok" class="pri">OK</button></div>
 </form></dialog>
 
 <script>
@@ -333,9 +380,24 @@ const PRESETS=[
 const S={G:'1/(s*(s+1)*(s+5))',H:'1',F:'1',cfg:1,C:{K:1,els:[]},req:{},resp:{ry:true,ru:false,dy:false},sgrid:false,v4:'nichols',tfin:'',designs:[]};
 const SYS={};let uid=0;
 const KEY='siso-designer-v1';
-try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.C)Object.assign(S,j);}catch(e){}
-uid=Math.max(0,...S.C.els.map(e=>e.id||0));
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+const VERSION='1.3';
+const fin=v=>typeof v==='number'&&isFinite(v);
+function cleanC(c){if(!c||!fin(+c.K)||+c.K===0||!Array.isArray(c.els))return null;
+ const els=c.els.filter(e=>e&&(e.kind==='pole'||e.kind==='zero')&&fin(+e.re)&&fin(+e.im)).map(e=>({id:++uid,kind:e.kind,re:+e.re,im:Math.abs(+e.im)}));return{K:+c.K,els};}
+function loadState(){let j=null;try{j=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
+ if(!j||typeof j!=='object')return;
+ const C=cleanC(j.C);if(C)S.C=C;
+ for(const k of ['G','H','F'])if(typeof j[k]==='string'&&j[k].trim())S[k]=j[k];
+ if(j.cfg==1||j.cfg==2)S.cfg=+j.cfg;
+ if(j.req&&typeof j.req==='object'){S.req={};for(const k in j.req)if(fin(+j.req[k])&&j.req[k]!==null&&j.req[k]!=='')S.req[k]=+j.req[k];}
+ if(j.resp&&typeof j.resp==='object')S.resp={ry:j.resp.ry!==false,ru:!!j.resp.ru,dy:!!j.resp.dy};
+ S.sgrid=!!j.sgrid;if(j.v4==='nichols'||j.v4==='clbode')S.v4=j.v4;
+ S.tfin='';
+ if(Array.isArray(j.designs))S.designs=j.designs.map(d=>d&&{name:String(d.name||'Design'),C:cleanC(d.C),cmp:!!d.cmp}).filter(d=>d&&d.C);
+ if(j.cv==='zpk'||j.cv==='pid')S.cv=j.cv;if(j.pidForm==='par'||j.pidForm==='std')S.pidForm=j.pidForm;
+ if(j.fig&&fin(+j.fig.w)&&fin(+j.fig.f))S.fig={w:+j.fig.w,f:+j.fig.f};}
+loadState();
+function save(){if(S.__reset)return;try{localStorage.setItem(KEY,JSON.stringify({...S,tfin:''}));}catch(e){}}
 
 /* ---------- model ---------- */
 const elPoly=e=>e.im?[1,-2*e.re,e.re*e.re+e.im*e.im]:[1,-e.re];
@@ -403,18 +465,22 @@ function compute(){
  M.stable=M.clp.every(p=>p.re<-1e-9);
  M.bode=bodeData(L.nL,L.dL,L.K);M.mg=margins(M.bode);
  // time vector
- const P=[...M.clp,...roots(SYS.F.d)];let tf=parseFloat(S.tfin);
- if(!(tf>0)){const un=P.filter(p=>p.re>1e-9);
+ M.stepErr='';M.t=M.t||[0,1];M.ry=M.ru=M.dy=null;M.info=null;M.cmp=[];
+ try{
+ const P=[...M.clp,...roots(SYS.F.d)],tfm=parseFloat(String(S.tfin||'').replace(',','.'));let tf;
+ {const un=P.filter(p=>p.re>1e-9);
   if(un.length)tf=4/Math.max(...un.map(p=>p.re));
   else{const st=P.filter(p=>p.re<-1e-9).map(p=>-p.re);const sm=st.length?Math.min(...st):.1;tf=6/sm;if(P.some(p=>Math.abs(p.re)<=1e-9))tf=Math.max(tf,10);}
   tf=clamp(tf,1e-6,1e5);const e=10**Math.floor(log10(tf)),m=tf/e;tf=(m<=1?1:m<=2?2:m<=5?5:10)*e;}
+ M.tfAuto=tf;M.tfMan=tfm>0;if(tfm>0)tf=tfm;
  const N=1200,t=Array.from({length:N+1},(_,i)=>tf*i/N);M.t=t;
  const cl=clOf(S.C);M.cl=cl;
  M.ry=stepTF(cl.ry[0],cl.ry[1],t);M.ru=S.resp.ru?stepTF(cl.ru[0],cl.ru[1],t):null;M.dy=S.resp.dy?stepTF(cl.dy[0],cl.dy[1],t):null;
  const dcv=pevr(ptrim(cl.ry[1]),0)!==0?pevr(ptrim(cl.ry[0]),0)/pevr(ptrim(cl.ry[1]),0):NaN;
  const okF=roots(SYS.F.d).every(p=>p.re<-1e-9);
  M.info=M.stable&&okF?stepInfo(t,M.ry,dcv):null;
- M.cmp=S.designs.filter(d=>d.cmp).map(d=>({name:d.name,y:(()=>{const c=clOf(d.C);return stepTF(c.ry[0],c.ry[1],t);})()}));}
+ M.cmp=S.designs.filter(d=>d.cmp).map(d=>({name:d.name,y:(()=>{try{const c=clOf(d.C);return stepTF(c.ry[0],c.ry[1],t);}catch(e){return null;}})()}));
+ }catch(e){M.stepErr=e.message||String(e);console.error(e);}}
 
 /* ---------- colors from CSS (resolves light-dark) ---------- */
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
@@ -427,7 +493,8 @@ new MutationObserver(()=>{refreshColors();drawAll();}).observe(document.document
 const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
 function nice(a,b,n){const sp=b-a;if(!(sp>0)||!isFinite(sp))return[a];const raw=sp/Math.max(1,n),mg=10**Math.floor(log10(raw)),r=raw/mg,st=(r<1.5?1:r<3?2:r<7?5:10)*mg,o=[];for(let v=Math.ceil(a/st)*st;v<=b+st*1e-9&&o.length<60;v+=st)o.push(Math.abs(v)<st*1e-9?0:v);return o;}
 function tickLbl(v,log){if(log){const k=Math.round(log10(v));if(Math.abs(k)>=3)return '10'+String(k).split('').map(c=>SUP[c]).join('');return fmt(v,3);}return fmt(v,4);}
-const plots=[];
+const plots=[];let TP=null;
+function axUI(){if(!TP)return;for(const id in TP){const b=document.querySelector(`#${id} [data-auto]`);if(b)b.classList.toggle('on',TP[id].every(p=>p.ax&&p.ay));}}
 class Plot{
  constructor(host,o){this.o=o;this.host=host;this.cv=document.createElement('canvas');host.appendChild(this.cv);this.ctx=this.cv.getContext('2d');
   this.xl=[0,1];this.yl=[0,1];this.ax=true;this.ay=true;this.links=[];this.W=0;this.H=0;this.drag=null;
@@ -438,7 +505,7 @@ class Plot{
   cv.addEventListener('pointerup',e=>this.up(e));cv.addEventListener('pointercancel',e=>this.up(e));
   cv.addEventListener('pointerleave',()=>{if(!this.drag)setStatus();});
   cv.addEventListener('wheel',e=>this.wheel(e),{passive:false});
-  cv.addEventListener('dblclick',()=>this.reset());
+  cv.addEventListener('dblclick',()=>{if(performance.now()-(this.tH||0)<900||mode!=='drag')return;this.reset();});
   cv.addEventListener('contextmenu',e=>{e.preventDefault();if(o.menu){const[x,y]=this.ev(e);o.menu(x,y,e);}});}
  size(){const r=this.host.getBoundingClientRect(),d=devicePixelRatio||1;this.W=Math.max(10,r.width);this.H=Math.max(10,r.height);this.cv.width=Math.round(this.W*d);this.cv.height=Math.round(this.H*d);this.cv.style.width=this.W+'px';this.cv.style.height=this.H+'px';this.ctx.setTransform(d,0,0,d,0,0);this.draw();}
  xr(){return this.o.xlog?[log10(this.xl[0]),log10(this.xl[1])]:this.xl;}
@@ -448,7 +515,7 @@ class Plot{
  iy(Y){const[a,b]=this.yl;return a+(this.H-this.m.b-Y)/(this.H-this.m.t-this.m.b)*(b-a);}
  ev(e){const r=this.cv.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;return[this.ix(X),this.iy(Y),X,Y];}
  down(e){if(e.button!==0)return;closeMenu();const[x,y,X,Y]=this.ev(e);try{this.cv.setPointerCapture(e.pointerId);}catch(_){}
-  if(this.o.down&&this.o.down(x,y,X,Y,e)){this.drag='h';return;}
+  if(this.o.down&&this.o.down(x,y,X,Y,e)){this.drag='h';this.tH=performance.now();return;}
   this.drag='pan';this.p0={X,Y,xl:[...this.xl],yl:[...this.yl]};}
  move(e){const[x,y,X,Y]=this.ev(e);
   if(this.drag==='h'){this.o.move&&this.o.move(x,y,X,Y,e);return;}
@@ -462,8 +529,12 @@ class Plot{
   if(!e.shiftKey)this.yl=[y+(this.yl[0]-y)*f,y+(this.yl[1]-y)*f];this.ax=this.ay=false;this.sync();this.draw();}
  sync(){for(const q of this.links){q.xl=[...this.xl];q.ax=this.ax;q.draw();}}
  reset(){this.ax=this.ay=true;for(const q of this.links){q.ax=q.ay=true;q.draw();}this.draw();}
- draw(){const c=this.ctx,o=this.o,W=this.W,H=this.H,m=this.m;if(W<30||H<30||!M.bode)return;
-  if(o.lim){const L=o.lim();if(L){if(this.ax&&L.x)this.xl=L.x;if(this.ay&&L.y)this.yl=L.y;}}
+ draw(){try{this.draw0();}catch(e){if(this.exporting)throw e;console.error(e);this.fail(e);}}
+ fail(e){const c=this.ctx,d=devicePixelRatio||1;try{c.setTransform(d,0,0,d,0,0);c.setLineDash([]);c.clearRect(0,0,this.W,this.H);c.fillStyle=col('bad');c.font="13px 'Red Hat Text',sans-serif";c.textAlign='left';c.textBaseline='top';
+  c.fillText('Erro ao desenhar este gráfico: '+(e&&e.message||e),12,12);c.fillStyle=col('mute');c.fillText('Tente “Restaurar padrões” em Ajuda, ou Ctrl+Shift+R.',12,32);}catch(_){}}
+ draw0(){const c=this.ctx,o=this.o,W=this.W,H=this.H,m=this.m;if(W<30||H<30||!M.bode)return;
+  const held=this.drag==='h'||this.links.some(q=>q.drag==='h');
+  if(o.lim&&!held&&(this.ax||this.ay)){const L=o.lim();if(L){if(this.ax&&L.x)this.xl=L.x;if(this.ay&&L.y)this.yl=L.y;}}
   c.clearRect(0,0,W,H);c.fillStyle=col('plot');c.fillRect(m.l,m.t,W-m.l-m.r,H-m.t-m.b);
   c.font="12px 'Red Hat Text',sans-serif";c.lineWidth=1;
   const xt=o.xlog?(()=>{const t=[];for(let k=Math.ceil(log10(this.xl[0])-1e-9);k<=Math.floor(log10(this.xl[1])+1e-9);k++)t.push(10**k);return t.length>=2?t:nice(this.xl[0],this.xl[1],4);})():nice(this.xl[0],this.xl[1],Math.max(2,(W-m.l)/90));
@@ -476,7 +547,8 @@ class Plot{
   if(!o.nox){c.textAlign='center';c.textBaseline='top';for(const v of xt){const X=this.px(v);if(X>=m.l-1&&X<=W-m.r+1)c.fillText(tickLbl(v,o.xlog),X,H-m.b+4);}
    if(o.xlabel){c.textAlign='right';c.textBaseline='bottom';c.fillText(o.xlabel,W-m.r,H-1);}}
   if(o.ylabel){c.save();c.translate(12,(m.t+H-m.b)/2);c.rotate(-PI/2);c.textAlign='center';c.textBaseline='middle';c.fillText(o.ylabel,0,0);c.restore();}
-  if(o.after)o.after(c,this);}}
+  if(o.after)o.after(c,this);
+  if(!this.exporting)axUI();}}
 function line(c,p,xs,ys,clr,w=1.6,dash){c.strokeStyle=clr;c.lineWidth=w;c.setLineDash(dash||[]);c.beginPath();let pen=false;for(let i=0;i<xs.length;i++){const X=p.px(xs[i]),Y=p.py(ys[i]);if(!isFinite(X)||!isFinite(Y)||!isFinite(xs[i])||!isFinite(ys[i])){pen=false;continue;}pen?c.lineTo(X,Y):c.moveTo(X,Y);pen=true;}c.stroke();c.setLineDash([]);}
 function mkX(c,X,Y,r,clr,w=2){c.strokeStyle=clr;c.lineWidth=w;c.beginPath();c.moveTo(X-r,Y-r);c.lineTo(X+r,Y+r);c.moveTo(X-r,Y+r);c.lineTo(X+r,Y-r);c.stroke();}
 function mkO(c,X,Y,r,clr,w=2){c.strokeStyle=clr;c.lineWidth=w;c.beginPath();c.arc(X,Y,r,0,2*PI);c.stroke();}
@@ -528,7 +600,7 @@ function poleOK(p,r){const{wn,z}=zw(p);if(r.sig!==null&&p.re>-r.sig)return false
 /* ---------- root locus editor ---------- */
 let rlH=[];
 const rl=new Plot($('#pRL'),{xlabel:'Re (s⁻¹)',ylabel:'Im (s⁻¹)',
- lim(){const pts=[...(M.olp||[]),...(M.olz||[]),...S.C.els.map(e=>({re:e.re,im:e.im})),...(M.clp||[])].filter(z=>cabs(z)<1e9);
+ lim(){const pts=[...(M.olp||[]),...(M.olz||[]),...S.C.els.map(e=>({re:e.re,im:e.im}))].filter(z=>cabs(z)<1e9);
   let x0=0,x1=0,ym=0;for(const z of pts){x0=Math.min(x0,z.re);x1=Math.max(x1,z.re);ym=Math.max(ym,Math.abs(z.im));}
   const sp=Math.max(x1-x0,2*ym,1e-3);x0-=.25*sp;x1+=.2*sp;ym=Math.max(ym*1.3,(x1-x0)*.42);return{x:[x0,x1],y:[-ym,ym]};},
  render(c,p){const W=p.W,H=p.H,rq=rlReq(),R=1e4*Math.max(Math.abs(p.xl[1]-p.xl[0]),Math.abs(p.yl[1]-p.yl[0]));
@@ -557,13 +629,13 @@ const rl=new Plot($('#pRL'),{xlabel:'Re (s⁻¹)',ylabel:'Im (s⁻¹)',
   if(!h)return false;drag=h;return true;},
  move(x,y,X,Y){if(!drag)return;
   if(drag.t==='c'){const e=S.C.els.find(e=>e.id===drag.id);if(!e)return;e.re=x;if(e.im)e.im=Math.max(Math.abs(y),1e-6);upd();setStatus(`${e.kind==='pole'?'Polo':'Zero'} do compensador em s = <b>${sStr(e)}</b>${e.im?` · ζ = ${fmt(zw(e).z,3)} · ωn = ${fmt(zw(e).wn)}`:''}`);}
-  else if(drag.t==='k'){const k=nearestK(X,Y);if(k){setK((S.C.K<0?-1:1)*Math.max(k.K,1e-300));const{z,wn}=zw(k.s);setStatus(`Ganho K = <b>${fmt(S.C.K,5)}</b> · polo em ${sStr(k.s)} · ζ = ${fmt(z,3)} · ωn = ${fmt(wn)} rad/s`);}}},
+  else if(drag.t==='k'){const k=nearestK(X,Y);if(k){setK((S.C.K<0?-1:1)*Math.max(k.K,M.loc.pts[1]?M.loc.pts[1].K:1e-9));const{z,wn}=zw(k.s);setStatus(`Ganho K = <b>${fmt(S.C.K,5)}</b> · polo em ${sStr(k.s)} · ζ = ${fmt(z,3)} · ωn = ${fmt(wn)} rad/s`);}}},
  up:endDrag,
  hover(x,y,X,Y){const s={re:x,im:y},{z,wn}=zw(s),k=nearestK(X,Y,10);setStatus(`s = ${sStr(s)} · ζ = ${fmt(z,3)} · ωn = ${fmt(wn)}${k?` · <b>K no lugar = ${fmt((S.C.K<0?-1:1)*k.K,4)}</b>`:''}`);},
  menu(x,y,e){ctxMenu(e,{re:x,im:y});}});
 function hit(H,X,Y){let best=null,bd=10;for(const h of H){const d=Math.hypot(h.X-X,h.Y-Y)-(h.t==='c'||h.t==='cb'?2:0);if(d<bd){bd=d;best=h;}}return best;}
 function nearestK(X,Y,tol=Infinity){const L=M.loc;if(!L)return null;let best=null,bd=tol;for(const q of L.pts){for(const z of q.r){if(!z)continue;const d=Math.hypot(rl.px(z.re)-X,rl.py(z.im)-Y);if(d<bd){bd=d;best={K:q.K,s:z};}}}return best;}
-function endDrag(){if(drag){drag=null;pushHist();renderC(true);}}
+function endDrag(){if(drag){drag=null;pushHist();renderC(true);upd();}}
 
 /* ---------- Bode editor ---------- */
 let bH=[];
@@ -645,7 +717,9 @@ function pstr(p){p=ptrim(p);const n=p.length-1,t=[];p.forEach((c,i)=>{const k=n-
 function factorStr(e){if(!e.im)return e.re===0?'s':`(s ${e.re<0?'+':'−'} ${fmt(Math.abs(e.re))})`;const b=-2*e.re;return `(s² ${b>=0?'+':'−'} ${fmt(Math.abs(b))}s + ${fmt(e.re*e.re+e.im*e.im)})`;}
 function renderC(force){
  const zs=S.C.els.filter(e=>e.kind==='zero').map(factorStr).join(' '),ps=S.C.els.filter(e=>e.kind==='pole').map(factorStr).join(' ');
- $('#cexp').textContent=`C(s) = ${fmt(S.C.K,5)}${zs||ps?' × ':''}${zs?zs:ps?'1':''}${ps?' / '+ps:''}`;
+ const pq=toPID(S.C);
+ $('#cexp').innerHTML=esc(`C(s) = ${fmt(S.C.K,5)}${zs||ps?' × ':''}${zs?zs:ps?'1':''}${ps?' / '+ps:''}`)+(pq.ok?`<span class="pl">${esc(pidLine(pq))}</span>`:'');
+ renderPID(force,pq);
  if(document.activeElement!==$('#inK'))$('#inK').value=fmt(S.C.K,6);
  const tb=$('#ctab');if(!force&&tb.contains(document.activeElement))return;
  const name=e=>!e.im&&e.re===0?(e.kind==='pole'?'Integrador':'Diferenciador'):(e.kind==='pole'?(e.im?'Polos cplx':'Polo real'):(e.im?'Zeros cplx':'Zero real'));
@@ -682,6 +756,8 @@ function renderSide(){renderC();renderCL();
  if(!M.stable)s='<span class="bad">Instável: sem características de regime</span>';
  else if(I){const chk=(v,lim,lt=true)=>num(lim)===null?'':(lt?(v<=lim):(v>=lim))?' <span class="ok">✓</span>':' <span class="bad">✗</span>';
   s=`Sobressinal ${fmt(I.os,3)} %${chk(I.os,rq.sos)} · tr ${fmt(I.tr,3)} s${chk(I.tr,rq.str)} · ts(2%) ${fmt(I.ts,3)} s${chk(I.ts,rq.sts)} · pico ${fmt(I.pk,4)} @ ${fmt(I.tp,3)} s · y∞ ${fmt(I.dc,4)} · erro ${fmt((1-I.dc)*100,3)} %`;}
+ if(M.stepErr)s='<span class="bad">Erro ao simular o degrau: '+esc(M.stepErr)+'</span>';
+ if(M.tfMan&&M.t[M.t.length-1]<M.tfAuto/10)s=`<span class="bad">t final fixo em ${fmt(M.t[M.t.length-1])} s, curto demais para esta malha (automático: ${fmt(M.tfAuto)} s).</span> <button type="button" id="tfAutoBtn">Usar automático</button><br>`+s;
  $('#stepInfo').innerHTML=s;
  $('#n4').textContent=S.v4==='clbode'?(()=>{const b=clb();return isFinite(b.bw)?`banda −3 dB: ${fmt(b.bw,3)} rad/s`:'';})():'arraste a curva para mudar K';}
 
@@ -694,7 +770,8 @@ $('#cfg').value=String(S.cfg);$('#arch').innerHTML=archSVG(S.cfg);
 $('#cfg').onchange=()=>{S.cfg=+$('#cfg').value;$('#arch').innerHTML=archSVG(S.cfg);save();upd();};
 for(const[id,k] of [['sRY','ry'],['sRU','ru'],['sDY','dy']]){$('#'+id).checked=!!S.resp[k];$('#'+id).onchange=e=>{S.resp[k]=e.target.checked;sp.ay=true;save();upd();};}
 $('#sgrid').checked=!!S.sgrid;$('#sgrid').onchange=e=>{S.sgrid=e.target.checked;save();rl.draw();};
-$('#tfin').value=S.tfin||'';$('#tfin').onchange=e=>{S.tfin=e.target.value;sp.ax=true;save();upd();};
+$('#tfin').value='';S.tfin='';
+$('#stepInfo').addEventListener('click',ev=>{if(ev.target.id==='tfAutoBtn'){S.tfin='';$('#tfin').value='';sp.ax=true;upd();}});$('#tfin').onchange=e=>{S.tfin=e.target.value;sp.ax=true;save();upd();};
 $('#sel4').onchange=e=>{S.v4=e.target.value;save();set4();upd();};
 $$('.mx').forEach(b=>b.onclick=()=>{const t=b.closest('.tile');t.classList.toggle('max');b.textContent=t.classList.contains('max')?'✕':'⤢';});
 
@@ -713,25 +790,168 @@ $('#pdOk').onclick=ev=>{ev.preventDefault();const type=$('#pdT').value,wc=num($(
  else if(type==='PD'){lim(1,80);const Td=t(th)/wc;Z(-1/Td);P(-N/Td);}
  else if(type==='PID'){lim(-80,80);const tt=t(th),x=(tt+Math.sqrt(tt*tt+1))/2,Td=x/wc;Z(-1/(2*Td));Z(-1/(2*Td));P(0);P(-N/Td);}
  const Cn={K:1,els};const cp=cPolys(Cn),cv=cdiv(pev(cp.n,{re:0,im:wc}),pev(cp.d,{re:0,im:wc}));Cn.K=1/(cabs(cv)*Mg);
- S.C=Cn;pushHist();renderC(true);upd();
+ S.C=Cn;S.cv='pid';pushHist();renderC(true);upd();
  if(warn){$('#pdE').textContent=warn;setTimeout(()=>$('#dPid').close(),2600);}else $('#dPid').close();};
 const vstr=a=>'['+a.map(v=>String(+v.toPrecision(10))).join(' ')+']';
 const cxs=z=>z.im?`${+z.re.toPrecision(8)}${z.im<0?'-':'+'}${Math.abs(+z.im.toPrecision(8))}i`:String(+z.re.toPrecision(8));
 $('#bExp').onclick=()=>{const zl=[],pl=[];for(const e of S.C.els){const L=e.kind==='zero'?zl:pl;if(e.im)L.push({re:e.re,im:e.im},{re:e.re,im:-e.im});else L.push({re:e.re,im:0});}
  const cp=cPolys(S.C),mg=M.mg,I=M.info;
- $('#expTxt').value=[`% Gerado pelo SISO Designer`,`s = tf('s');`,`G = tf(${vstr(SYS.G.n)}, ${vstr(SYS.G.d)});`,`H = tf(${vstr(SYS.H.n)}, ${vstr(SYS.H.d)});`,`F = tf(${vstr(SYS.F.n)}, ${vstr(SYS.F.d)});`,
-  `C = zpk([${zl.map(cxs).join(' ')}], [${pl.map(cxs).join(' ')}], ${+S.C.K.toPrecision(10)});`,`% C em tf: num = ${vstr(psc(cp.n,S.C.K))}, den = ${vstr(cp.d)}`,'',
+ $('#expTxt').value=[`% Gerado pelo SISO Designer v${VERSION}`,`s = tf('s');`,`G = tf(${vstr(SYS.G.n)}, ${vstr(SYS.G.d)});`,`H = tf(${vstr(SYS.H.n)}, ${vstr(SYS.H.d)});`,`F = tf(${vstr(SYS.F.n)}, ${vstr(SYS.F.d)});`,
+  `C = zpk([${zl.map(cxs).join(' ')}], [${pl.map(cxs).join(' ')}], ${+S.C.K.toPrecision(10)});`,`% C em tf: num = ${vstr(psc(cp.n,S.C.K))}, den = ${vstr(cp.d)}`,...(()=>{const q=toPID(S.C);if(!q.ok)return[];const v=x=>String(+x.toPrecision(10));const L=[`C_pid = pid(${v(q.Kp)}, ${v(q.Ki)}, ${v(q.Kd)}, ${v(q.Tf)});   % a mesma C(s) na forma paralela`];if(q.Kp){const t=toStd(q);L.push(`C_std = pidstd(${v(t.Kp)}, ${isFinite(t.Ti)?v(t.Ti):'Inf'}, ${v(t.Td)}, ${isFinite(t.N)?v(t.N):'Inf'});   % forma padrão`);}return L;})(),'',
   `L = C*G*H;`,S.cfg==1?`T = F*feedback(C*G, H);      % configuração 1`:`T = F*feedback(G, C*H);      % configuração 2`,`margin(L); figure; step(T); stepinfo(T)`,'',
   `% Para abrir o mesmo design no Control System Designer:`,S.cfg==1?`sisotool(G, C, H, F)`:`% (configuração 2: escolha a arquitetura no menu Edit Architecture)\nsisotool(G, C, H, F)`,'',
   `% Resultados aqui: MF = ${fmt(mg.pm,4)} deg @ ${fmt(mg.wpm,4)} rad/s, MG = ${fmt(mg.gm,4)} dB @ ${fmt(mg.wgm,4)} rad/s`,I?`% Degrau: Mp = ${fmt(I.os,4)} %, tr = ${fmt(I.tr,4)} s, ts(2%) = ${fmt(I.ts,4)} s`:'% Malha fechada instável'].join('\n');
  $('#dExp').showModal();};
 $('#expCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#expTxt').value);$('#expCopy').textContent='Copiado ✓';}catch(e){$('#expTxt').select();$('#expCopy').textContent='Selecionado: Ctrl+C';}setTimeout(()=>$('#expCopy').textContent='Copiar',1800);};
 $('#bHelp').onclick=()=>$('#dHelp').showModal();
+$('#bReset').onclick=()=>{try{localStorage.removeItem(KEY);}catch(e){}S.__reset=true;location.reload();};
 
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?$('#redo').click():$('#undo').click();}
  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();$('#redo').click();}
  else if(e.key==='Escape'){setMode('drag');closeMenu();$$('.tile.max').forEach(t=>{t.classList.remove('max');t.querySelector('.mx').textContent='⤢';});}});
+
+/* ---------- eixos: auto, limites manuais ---------- */
+$$('.tile').forEach(t=>{const a=t.querySelector('.axb'),bd=t.querySelector('.pb2,.pb');if(a&&bd)bd.appendChild(a);});
+TP={tRL:[rl],tBode:[bm,bp],tStep:[sp],t4:[p4]};
+const TN={tRL:'Lugar das raízes',tBode:'Bode de malha aberta',tStep:'Degrau em malha fechada'};
+const tileName=id=>TN[id]||$('#sel4').selectedOptions[0].textContent;
+$$('[data-auto]').forEach(b=>b.onclick=()=>{const ps=TP[b.closest('.tile').id],on=ps.every(p=>p.ax&&p.ay);ps.forEach(p=>{p.ax=p.ay=!on;});ps.forEach(p=>p.draw());axUI();});
+$('#bAuto').onclick=()=>{plots.forEach(p=>{p.ax=p.ay=true;});drawAll();};
+let axTile=null;
+function axDefs(id){if(id==='tBode')return[{p:bm,x:true,y:true,lx:'Frequência (rad/s)',ly:'Magnitude (dB)'},{p:bp,x:false,y:true,ly:'Fase (°)'}];
+ const p=TP[id][0];return[{p,x:true,y:true,lx:p.o.xlabel||'x',ly:p.o.ylabel||'y'}];}
+$$('[data-axes]').forEach(b=>b.onclick=()=>{axTile=b.closest('.tile').id;const D=axDefs(axTile);
+ const row=(k,lab,lim,auto,log)=>`<div class="axr"><span>${esc(lab)}${log?' · log':''}</span><input data-a="${k}0" value="${fmt(lim[0],6)}" inputmode="decimal" aria-label="mínimo"><input data-a="${k}1" value="${fmt(lim[1],6)}" inputmode="decimal" aria-label="máximo"><label><input type="checkbox" data-a="${k}a" ${auto?'checked':''}>auto</label></div>`;
+ $('#axBody').innerHTML='<div class="axr hd"><span>Eixo</span><span>mín</span><span>máx</span><span></span></div>'+D.map((d,i)=>(d.x?row('x'+i,d.lx,d.p.xl,d.p.ax,d.p.o.xlog):'')+(d.y?row('y'+i,d.ly,d.p.yl,d.p.ay,false):'')).join('');
+ $('#axT').textContent='Eixos — '+tileName(axTile);$('#axE').textContent='';$('#dAx').showModal();});
+$('#axBody').addEventListener('input',ev=>{const k=ev.target.dataset.a;if(k&&/[01]$/.test(k)){const c=$(`[data-a="${k.slice(0,-1)}a"]`);if(c)c.checked=false;}});
+$('#axOk').onclick=ev=>{ev.preventDefault();const D=axDefs(axTile),g=k=>$(`[data-a="${k}"]`),pv=k=>parseFloat(g(k).value.replace(',','.').replace('−','-')),plan=[];
+ for(const[i,d] of D.entries())for(const a of ['x','y']){if(!d[a])continue;const k=a+i;if(g(k+'a').checked){plan.push([d.p,a,null]);continue;}
+  const lo=pv(k+'0'),hi=pv(k+'1');if(!(lo<hi)){$('#axE').textContent='O mínimo precisa ser menor que o máximo.';return;}
+  if(a==='x'&&d.p.o.xlog&&lo<=0){$('#axE').textContent='Eixo logarítmico: use limites positivos.';return;}plan.push([d.p,a,[lo,hi]]);}
+ for(const[p,a,v] of plan){if(a==='x'){p.ax=!v;if(v)p.xl=v;for(const q of p.links){q.ax=p.ax;if(v)q.xl=[...v];}}else{p.ay=!v;if(v)p.yl=v;}}
+ $('#dAx').close();drawAll();};
+
+/* ---------- forma PID ---------- */
+S.cv=S.cv||'zpk';S.pidForm=S.pidForm||'par';
+function toPID(C){const P=C.els.filter(e=>e.kind==='pole'),isI=e=>e.re===0&&!e.im,ints=P.filter(isI),oth=P.filter(e=>!isI(e));
+ if(ints.length>1)return{ok:false,why:'tem mais de um integrador'};
+ if(oth.length>1)return{ok:false,why:'tem mais de um polo além do integrador'};
+ if(oth.length&&oth[0].im)return{ok:false,why:'tem polos complexos'};
+ const i=ints.length,f=oth.length,p=f?-oth[0].re:0,n=cPolys(C).n;
+ if(n.length-1>i+f+(f?0:1))return{ok:false,why:'tem zeros demais para um PID'};
+ const[c2,c1,c0]=[0,0,0,...n].slice(-3),K=C.K;let Kp,Ki=0,Kd,Tf=0;
+ if(!i&&!f){Kp=K*c0;Kd=K*c1;}else if(i&&!f){Kd=K*c2;Kp=K*c1;Ki=K*c0;}
+ else if(!i&&f){Kp=K*c0/p;Kd=(K*c1-Kp)/p;Tf=1/p;}else{Ki=K*c0/p;Kp=(K*c1-Ki)/p;Kd=(K*c2-Kp)/p;Tf=1/p;}
+ const big=Math.max(Math.abs(Kp),Math.abs(Ki),Math.abs(Kd)),cl=v=>Math.abs(v)<=1e-10*big?0:v;
+ Kp=cl(Kp);Ki=cl(Ki);Kd=cl(Kd);if(!Kd)Tf=0;
+ return{ok:true,Kp,Ki,Kd,Tf};}
+function fromPID(Kp,Ki,Kd,Tf){let r={n:[Kp],d:[1]};const ad=b=>{r={n:padd(pmul(r.n,b.d),pmul(b.n,r.d)),d:pmul(r.d,b.d)};};
+ if(Ki)ad({n:[Ki],d:[1,0]});if(Kd)ad(Tf>0?{n:[Kd,0],d:[Tf,1]}:{n:[Kd,0],d:[1]});
+ let n=ptrim(r.n),d=ptrim(r.d);if(n.every(v=>v===0))throw Error('Todos os termos são zero.');
+ const mx=Math.max(...n.map(Math.abs));while(n.length>1&&d.length>1&&Math.abs(n[n.length-1])<=1e-14*mx&&d[d.length-1]===0){n.pop();d.pop();}
+ n=ptrim(n);const els=[];
+ const put=(kind,rs)=>{for(const z of rs){if(z.im<0)continue;if(z.im>0&&z.im<1e-6*Math.abs(z.re)){els.push({id:++uid,kind,re:z.re,im:0},{id:++uid,kind,re:z.re,im:0});}else els.push({id:++uid,kind,re:z.re,im:z.im});}};
+ put('zero',roots(n));put('pole',roots(d));return{K:n[0]/d[0],els};}
+const toStd=q=>({Kp:q.Kp,Ti:q.Ki&&q.Kp?q.Kp/q.Ki:Infinity,Td:q.Kp?q.Kd/q.Kp:NaN,N:q.Tf>0&&q.Kd&&q.Kp?(q.Kd/q.Kp)/q.Tf:Infinity});
+function pidLine(q){const s=v=>fmt(v,5);if(S.pidForm==='std'&&q.Kp){const t=toStd(q);return `PID padrão: Kp = ${s(t.Kp)}, Ti = ${isFinite(t.Ti)?s(t.Ti):'∞'}, Td = ${s(t.Td)}, N = ${isFinite(t.N)?s(t.N):'∞'}`;}
+ return 'PID: '+[['Kp',q.Kp],['Ki',q.Ki],['Kd',q.Kd],['Tf',q.Tf]].filter(([,v])=>v).map(([k,v])=>`${k} = ${s(v)}`).join(', ');}
+function renderPID(force,q){$$('[data-cv]').forEach(b=>b.classList.toggle('on',b.dataset.cv===S.cv));
+ $('#cvPid').hidden=S.cv!=='pid';$('#cvZpk').hidden=S.cv!=='zpk';$('#pidForm').value=S.pidForm;const std=S.pidForm==='std';
+ $('#pidEq').textContent=std?'C(s) = Kp·(1 + 1/(Ti·s) + Td·s/((Td/N)·s + 1))':'C(s) = Kp + Ki/s + Kd·s/(Tf·s + 1)';
+ const box=$('#pidF');if(!force&&box.contains(document.activeElement))return;
+ const F=std?[['Kp','Kp'],['Ti','Ti [s]'],['Td','Td [s]'],['N','N']]:[['Kp','Kp'],['Ki','Ki'],['Kd','Kd'],['Tf','Tf [s]']];
+ const v=q.ok?(std?toStd(q):q):{},show=x=>x===undefined||Number.isNaN(x)?'':!isFinite(x)?'∞':fmt(x,6);
+ box.innerHTML=F.map(([k,l])=>`<label>${l}<input data-pk="${k}" inputmode="decimal" spellcheck="false" value="${show(v[k])}"></label>`).join('');
+ let msg=!q.ok?`O C(s) atual não é um PID (${q.why}). Preencha os campos para substituí-lo por um PID.`:std&&!q.Kp?'Com Kp = 0 a forma padrão não se aplica; use a forma paralela.':std?'Ti = ∞ desliga o integral; Td = 0 desliga o derivativo; N = ∞ deixa o derivativo ideal.':'Ki = 0 desliga o integral; Kd = 0 desliga o derivativo; Tf = 0 deixa o derivativo ideal (C impróprio).';
+ if(q.ok&&q.Tf<0)msg+=' Atenção: o polo do filtro está no semiplano direito.';$('#pidMsg').textContent=msg;}
+$$('[data-cv]').forEach(b=>b.onclick=()=>{S.cv=b.dataset.cv;save();renderC(true);});
+$('#pidForm').onchange=e=>{S.pidForm=e.target.value;save();renderC(true);};
+$('#pidF').addEventListener('change',()=>{const g=k=>{const t=($(`[data-pk="${k}"]`).value||'').trim().toLowerCase().replace(',','.').replace('−','-');if(t===''||t==='∞'||t==='inf')return null;const v=Number(t);return isFinite(v)?v:NaN;};
+ let Kp,Ki,Kd,Tf;
+ if(S.pidForm==='std'){Kp=g('Kp')??0;const Ti=g('Ti'),Td=g('Td')??0,N=g('N');if(Ti===0||N===0){$('#pidMsg').textContent='Ti e N não podem ser zero (use ∞ ou deixe em branco).';return;}Ki=Ti===null?0:Kp/Ti;Kd=Kp*Td;Tf=N===null||!Td?0:Td/N;}
+ else{Kp=g('Kp')??0;Ki=g('Ki')??0;Kd=g('Kd')??0;Tf=g('Tf')??0;}
+ if([Kp,Ki,Kd,Tf].some(Number.isNaN)){$('#pidMsg').textContent='Valor inválido: use números (vírgula ou ponto).';return;}
+ if(Tf<0){$('#pidMsg').textContent='Tf (ou Td/N) deve ser positivo.';return;}
+ try{S.C=fromPID(Kp,Ki,Kd,Tf);pushHist();renderC(true);upd();}catch(e){$('#pidMsg').textContent=e.message;}});
+
+/* ---------- PDF vetorial ---------- */
+const SYM={'ζ':0x7A,'ω':0x77,'σ':0x73,'→':0xAE,'−':0x2D,'∞':0xA5,'∠':0xD0,'±':0xB1};
+const SUPR={'⁻':'-','⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9'};
+const WIN={0x2026:0x85,0x2014:0x97,0x2013:0x96,0x2018:0x91,0x2019:0x92,0x201C:0x93,0x201D:0x94,0x2022:0x95};
+const mctx=document.createElement('canvas').getContext('2d');
+const pn=v=>{const r=Math.round(v*100)/100;return Object.is(r,-0)?'0':String(r);},p3=v=>String(Math.round(clamp(v,0,1)*1000)/1000);
+class PDFRec{
+ constructor(W,H){this.W=W;this.H=H;this.o=[];this.m=[1,0,0,1,0,0];this.st=[];this.path=[];this.dash=[];this.gs={};this.fillStyle='rgb(0,0,0)';this.strokeStyle='rgb(0,0,0)';this.lineWidth=1;this.font='12px sans-serif';this.textAlign='left';this.textBaseline='alphabetic';}
+ setTransform(a,b,c,d,e,f){this.m=[a,b,c,d,e,f];}
+ translate(x,y){const m=this.m;this.m=[m[0],m[1],m[2],m[3],m[4]+m[0]*x+m[2]*y,m[5]+m[1]*x+m[3]*y];}
+ rotate(t){const m=this.m,c=Math.cos(t),s=Math.sin(t);this.m=[m[0]*c+m[2]*s,m[1]*c+m[3]*s,-m[0]*s+m[2]*c,-m[1]*s+m[3]*c,m[4],m[5]];}
+ scale(x,y){const m=this.m;this.m=[m[0]*x,m[1]*x,m[2]*y,m[3]*y,m[4],m[5]];}
+ tp(x,y){const m=this.m;return[m[0]*x+m[2]*y+m[4],this.H-(m[1]*x+m[3]*y+m[5])];}
+ sc(){const m=this.m;return Math.sqrt(Math.abs(m[0]*m[3]-m[1]*m[2]));}
+ save(){this.st.push({m:[...this.m],dash:[...this.dash],fillStyle:this.fillStyle,strokeStyle:this.strokeStyle,lineWidth:this.lineWidth,font:this.font,textAlign:this.textAlign,textBaseline:this.textBaseline});this.o.push('q');}
+ restore(){const s=this.st.pop();if(!s)return;Object.assign(this,s);this.o.push('Q');}
+ setLineDash(a){this.dash=[...a];}getLineDash(){return[...this.dash];}
+ clearRect(){}
+ beginPath(){this.path=[];}
+ moveTo(x,y){const[p,q]=this.tp(x,y);this.path.push(`${pn(p)} ${pn(q)} m`);}
+ lineTo(x,y){const[p,q]=this.tp(x,y);this.path.push(`${pn(p)} ${pn(q)} ${this.path.length?'l':'m'}`);}
+ closePath(){if(this.path.length)this.path.push('h');}
+ rect(x,y,w,h){this.moveTo(x,y);this.lineTo(x+w,y);this.lineTo(x+w,y+h);this.lineTo(x,y+h);this.closePath();}
+ ellipse(cx,cy,rx,ry,rot,a0,a1){let sw=a1-a0;if(sw<0)sw+=2*PI;if(sw>2*PI)sw=2*PI;const ns=Math.max(1,Math.ceil(sw/(PI/2)-1e-9)),da=sw/ns,k=4/3*Math.tan(da/4),cr=Math.cos(rot),sr=Math.sin(rot);
+  const pt=a=>{const x=rx*Math.cos(a),y=ry*Math.sin(a);return[cx+x*cr-y*sr,cy+x*sr+y*cr];},dp=a=>{const x=-rx*Math.sin(a),y=ry*Math.cos(a);return[x*cr-y*sr,x*sr+y*cr];};
+  const s0=pt(a0);this.path.length?this.lineTo(...s0):this.moveTo(...s0);
+  let a=a0;for(let i=0;i<ns;i++){const b=a+da,P0=pt(a),P3=pt(b),D0=dp(a),D3=dp(b),A=this.tp(P0[0]+k*D0[0],P0[1]+k*D0[1]),B=this.tp(P3[0]-k*D3[0],P3[1]-k*D3[1]),C=this.tp(...P3);this.path.push(`${pn(A[0])} ${pn(A[1])} ${pn(B[0])} ${pn(B[1])} ${pn(C[0])} ${pn(C[1])} c`);a=b;}}
+ arc(cx,cy,r,a0,a1){this.ellipse(cx,cy,r,r,0,a0,a1);}
+ col(c){c=String(c).trim();if(c[0]==='#'){const h=c.length===4?c.slice(1).split('').map(x=>x+x).join(''):c.slice(1);return{r:parseInt(h.slice(0,2),16)/255,g:parseInt(h.slice(2,4),16)/255,b:parseInt(h.slice(4,6),16)/255,a:1};}
+  const m=(c.match(/-?[\d.]+(e-?\d+)?/gi)||['0','0','0']).map(Number);return{r:m[0]/255,g:m[1]/255,b:m[2]/255,a:m.length>3?m[3]:1};}
+ gsOf(a){if(a>=1)return'';const k='A'+Math.round(a*1000);this.gs[k]=Math.round(a*1000)/1000;return `/${k} gs `;}
+ paint(op,style){const c=this.col(style),rgb=`${p3(c.r)} ${p3(c.g)} ${p3(c.b)}`;let s='q '+this.gsOf(c.a);
+  if(op==='S'){const S=this.sc();s+=`${rgb} RG ${pn(this.lineWidth*S)} w [${this.dash.map(v=>pn(v*S)).join(' ')}] 0 d 0 J 1 j `;}else s+=`${rgb} rg `;
+  this.o.push(s+this.path.join(' ')+` ${op} Q`);}
+ stroke(){if(this.path.length)this.paint('S',this.strokeStyle);}
+ fill(rule){if(this.path.length)this.paint(rule==='evenodd'?'f*':'f',this.fillStyle);}
+ fillRect(x,y,w,h){const sv=this.path;this.path=[];this.rect(x,y,w,h);this.fill();this.path=sv;}
+ strokeRect(x,y,w,h){const sv=this.path;this.path=[];this.rect(x,y,w,h);this.stroke();this.path=sv;}
+ clip(){if(this.path.length)this.o.push(this.path.join(' ')+' W n');}
+ runs(s){const R=[];for(const ch of s){let f='F1',code,sup=false;
+  if(SUPR[ch]!==undefined){sup=true;const v=SUPR[ch];if(v==='-'){f='F2';code=0x2D;}else code=v.charCodeAt(0);}
+  else if(SYM[ch]!==undefined){f='F2';code=SYM[ch];}
+  else{const u=ch.codePointAt(0);code=WIN[u]!==undefined?WIN[u]:u<256?u:0x3F;}
+  const e=code===0x28||code===0x29||code===0x5C?'\\'+String.fromCharCode(code):code<32||code>126?'\\'+code.toString(8).padStart(3,'0'):String.fromCharCode(code);
+  const L=R[R.length-1];if(L&&L.f===f&&L.sup===sup){L.enc+=e;L.txt+=ch;}else R.push({f,sup,enc:e,txt:ch});}return R;}
+ fillText(s,x,y){s=String(s);if(!s)return;const fm=/([\d.]+)px/.exec(this.font),sz=fm?+fm[1]:12,R=this.runs(s);let w=0;
+  for(const r of R){r.fs=r.sup?sz*.7:sz;mctx.font=`${r.fs}px Helvetica, Arial, sans-serif`;r.w=mctx.measureText(r.txt).width;w+=r.w;}
+  const al=this.textAlign,bl=this.textBaseline,dx=al==='center'?-w/2:(al==='right'||al==='end')?-w:0,dy=bl==='top'?.76*sz:bl==='middle'?.35*sz:bl==='bottom'?-.22*sz:0;
+  const c=this.col(this.fillStyle),m=this.m,S=this.sc()||1;let out=`q ${this.gsOf(c.a)}${p3(c.r)} ${p3(c.g)} ${p3(c.b)} rg BT `,off=dx;
+  for(const r of R){const[px,py]=this.tp(x+off,y+dy-(r.sup?.36*sz:0));out+=`/${r.f} ${pn(r.fs*S)} Tf ${p3n(m[0]/S)} ${p3n(-m[1]/S)} ${p3n(-m[2]/S)} ${p3n(m[3]/S)} ${pn(px)} ${pn(py)} Tm (${r.enc}) Tj `;off+=r.w;}
+  this.o.push(out+'ET Q');}
+ pdf(title){const body=this.o.join('\n'),gsd=Object.keys(this.gs).map(k=>`/${k} << /Type /ExtGState /ca ${this.gs[k]} /CA ${this.gs[k]} >>`).join(' ');
+  const ttl=String(title||'').replace(/[^\x20-\x7E]/g,'').replace(/[()\\]/g,'');
+  const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+   `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pn(this.W)} ${pn(this.H)}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> /ExtGState << ${gsd} >> >> /Contents 4 0 R >>`,
+   `<< /Length ${body.length} >>\nstream\n${body}\nendstream`,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>',
+   `<< /Title (${ttl}) /Producer (SISO Designer) >>`];
+  let s='%PDF-1.4\n';const off=[];objs.forEach((o,i)=>{off.push(s.length);s+=`${i+1} 0 obj\n${o}\nendobj\n`;});
+  const xr=s.length;s+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info ${objs.length} 0 R >>\nstartxref\n${xr}\n%%EOF\n`;return s;}}
+const p3n=v=>{const r=Math.round(v*1e4)/1e4;return Object.is(r,-0)?'0':String(r);};
+function figPDF(tileId,wcm,hcm,fpt){const W=wcm*72/2.54,H=hcm*72/2.54,f=fpt/12,rec=new PDFRec(W,H),ps=TP[tileId],sv=ps.map(p=>({p,ctx:p.ctx,W:p.W,H:p.H}));
+ probe.style.colorScheme='light';refreshColors();
+ try{const Hu=H/f,Wu=W/f;let y0=0;ps.forEach((p,i)=>{const h=ps.length===2?(i===0?Hu*.46:Hu*.54):Hu;p.ctx=rec;p.W=Wu;p.H=h;p.exporting=true;rec.setTransform(f,0,0,f,0,y0*f);rec.save();p.draw();rec.restore();y0+=h;});
+  return rec.pdf(tileName(tileId));}
+ finally{for(const s of sv){s.p.ctx=s.ctx;s.p.W=s.W;s.p.H=s.H;s.p.exporting=false;}probe.style.colorScheme='';refreshColors();drawAll();}}
+let figTile=null;S.fig=S.fig||{w:12,f:9};
+const slug=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+$$('[data-pdf]').forEach(b=>b.onclick=()=>{figTile=b.closest('.tile').id;$('#figT').textContent='Exportar PDF — '+tileName(figTile);
+ $('#fgW').value=S.fig.w;$('#fgH').value=figTile==='tBode'?Math.round(S.fig.w*.8*10)/10:Math.round(S.fig.w*.62*10)/10;$('#fgF').value=S.fig.f;$('#fgN').value=slug(tileName(figTile))+'.pdf';$('#fgE').textContent='';$('#dFig').showModal();});
+$('#fgOk').onclick=ev=>{ev.preventDefault();const g=id=>parseFloat($(id).value.replace(',','.')),w=g('#fgW'),h=g('#fgH'),f=g('#fgF');
+ if(!(w>=2&&w<=60&&h>=2&&h<=60)){$('#fgE').textContent='Largura e altura entre 2 e 60 cm.';return;}if(!(f>=4&&f<=24)){$('#fgE').textContent='Fonte entre 4 e 24 pt.';return;}
+ let nm=($('#fgN').value||'figura').trim().replace(/[^\w.\- ]+/g,'_');if(!/\.pdf$/i.test(nm))nm+='.pdf';
+ S.fig={w,f};save();
+ try{const url=URL.createObjectURL(new Blob([figPDF(figTile,w,h,f)],{type:'application/pdf'})),a=document.createElement('a');a.href=url;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  $('#dFig').close();setStatus(`PDF <b>${esc(nm)}</b> gerado (${fmt(w,3)} × ${fmt(h,3)} cm). Se o download não começou, o visualizador está bloqueando downloads: use a versão do GitHub Pages.`);}
+ catch(e){$('#fgE').textContent='Falha ao gerar o PDF: '+e.message;console.error(e);}};
 
 /* ---------- main loop ---------- */
 let pend=false;
