@@ -84,7 +84,7 @@ def test_degrau_planta_classica(page):
 
 
 @pytest.mark.parametrize("expr, shown", [
-    ("24/(1e-8*s^2+1e-5*s+1)", "(2.400e9) / (s² + 1000s + 1.000e8)"),
+    ("24/(1e-8*s^2+1e-5*s+1)", "(2.4e9) / (s² + 1000s + 1e8)"),
     ("(-s+1)/((s+1)*(s+2)*(s+3))", "(− s + 1) / (s³ + 6s² + 11s + 6)"),
     ("1/s^2", "(1) / (s²)"),
     ("tf([1 2],[1 3 2])", "(s + 2) / (s² + 3s + 2)"),
@@ -434,3 +434,239 @@ def test_normalizar(page):
     step_menu(page, "Normalizar")
     assert checked(page, "Normalizar")
     assert page.errors == []
+
+
+# ---------------------------------------------------------------- tempo discreto
+# Valores de referência calculados com python-control 0.10 (c2d, margin, step_info).
+
+C2D_REF = [
+    # (num, den, Ts, método, w0, num_ref, den_ref)
+    ([1], [1, 1], 0.1, "zoh", 0, [0.0951626], [1, -0.904837]),
+    ([1], [1, 1, 0], 1, "zoh", 0, [0.367879, 0.264241], [1, -1.367879, 0.367879]),
+    ([1], [1, 6, 5, 0], 0.1, "zoh", 0, [0.000144048, 0.000498089, 0.000106735], [1, -2.511368, 2.06018, -0.548812]),
+    ([1, 2], [1, 3, 2], 0.2, "zoh", 0, [0.181269, -0.121508], [1, -1.489051, 0.548812]),
+    ([1, 3], [1, 1], 0.1, "zoh", 0, [1, -0.714512], [1, -0.904837]),
+    ([24], [1e-8, 1e-5, 1], 5e-5, "zoh", 0, [2.889861, 2.841698], [1, -1.712414, 0.951229]),
+    ([1], [1, 1], 0.1, "tustin", 0, [0.047619, 0.047619], [1, -0.904762]),
+    ([1.1, 2.025, 0.5], [0.05, 1, 0], 0.01, "tustin", 0, [20.184318, -39.999545, 19.816136], [1, -1.818182, 0.818182]),
+    ([1, 0.1, 100], [1, 10, 100], 0.01, "prewarp", 10, [0.952932, -1.895396, 0.951981], [1, -1.895396, 0.904913]),
+    ([1], [1, 1], 0.1, "fwd", 0, [0.1], [1, -0.9]),
+    ([1], [1, 1], 0.1, "bwd", 0, [0.0909091, 0], [1, -0.909091]),
+]
+
+
+@pytest.mark.parametrize("num,den,Ts,m,w0,nref,dref", C2D_REF)
+def test_c2d_confere_com_python_control(page, num, den, Ts, m, w0, nref, dref):
+    r = page.evaluate("([n,d,T,m,w])=>SISO.c2d(n,d,T,m,w)", [num, den, Ts, m, w0])
+    assert r["d"] == pytest.approx(dref, rel=1e-5, abs=1e-6)
+    assert r["n"][-len(nref):] == pytest.approx(nref, rel=1e-5, abs=1e-9)
+    assert all(abs(v) < 1e-12 for v in r["n"][:-len(nref)])
+
+
+def discretize(pg, Ts, mC="tustin", delay="0", mP="zoh", w0=None):
+    pg.click("#bDisc")
+    pg.fill("#dsTs", str(Ts))
+    pg.select_option("#dsMP", mP)
+    pg.select_option("#dsMC", mC)
+    if w0 is not None:
+        pg.fill("#dsW0", str(w0))
+    pg.select_option("#dsDl", delay)
+    pg.click("#dsOk")
+    pg.wait_for_timeout(700)
+
+
+def test_discreto_margens_e_degrau(page):
+    pid_design(page)
+    discretize(page, 0.1)
+    info = page.inner_text("#bInfo")
+    assert num(info, r"MF ([\d.]+)°") == pytest.approx(53.82, abs=0.1)
+    assert num(info, r"MG ([\d.]+) dB") == pytest.approx(20.35, abs=0.1)
+    assert num(info, r"MG [\d.]+ dB @ ([\d.]+)") == pytest.approx(5.434, abs=0.02)
+    assert num(page.inner_text("#stepInfo"), r"amostras: Mp ([\d.]+) %") == pytest.approx(26.32, abs=0.1)
+    assert "Ts = 0.1 s" in page.inner_text("#bFoot")
+    discretize(page, 0.1, delay="1")
+    info = page.inner_text("#bInfo")
+    assert num(info, r"MF ([\d.]+)°") == pytest.approx(49.23, abs=0.1)
+    assert num(info, r"MG ([\d.]+) dB") == pytest.approx(15.38, abs=0.1)
+    assert num(page.inner_text("#stepInfo"), r"amostras: Mp ([\d.]+) %") == pytest.approx(29.29, abs=0.1)
+
+
+def test_voltar_ao_continuo_restaura_tudo(page):
+    discretize(page, 0.5, delay="1")
+    page.click("#bDisc")
+    page.click("#dsOff")
+    page.wait_for_timeout(500)
+    info = page.inner_text("#bInfo")
+    assert num(info, r"MG ([\d.]+) dB") == pytest.approx(29.54, abs=0.05)
+    assert page.inner_text("#bDisc") == "Discretizar…"
+
+
+def test_amostragem_lenta_fica_instavel(page):
+    pid_design(page)
+    discretize(page, 1.0, delay="1")
+    assert "instável" in page.inner_text("#bFoot")
+
+
+@pytest.mark.parametrize("m", ["tustin", "prewarp", "matched", "zoh", "bwd", "fwd"])
+def test_todos_os_metodos_do_controlador(page, m):
+    pid_design(page)
+    discretize(page, 0.05, mC=m, w0=0.8 if m == "prewarp" else None)
+    assert "Erro" not in page.inner_text("#bFoot")
+    assert "C(z) =" in page.inner_text("#cexp")
+    assert num(page.inner_text("#bInfo"), r"MF ([\d.]+)°") > 40
+
+
+def test_editar_cz_diretamente_e_desfazer(page):
+    pid_design(page)
+    discretize(page, 0.1)
+    page.click('[data-ed="z"]')
+    page.wait_for_timeout(500)
+    assert page.inner_text("#cexp").startswith("C(z) = 33.1")
+    assert num(page.inner_text("#bInfo"), r"MF ([\d.]+)°") == pytest.approx(53.82, abs=0.1)
+    page.fill("#inK", "20")
+    page.press("#inK", "Enter")
+    page.wait_for_timeout(400)
+    assert page.inner_text("#cexp").startswith("C(z) = 20 ×")
+    page.click("#undo")
+    page.wait_for_timeout(400)
+    assert page.inner_text("#cexp").startswith("C(z) = 33.1")
+    page.click('[data-ed="s"]')
+    page.wait_for_timeout(400)
+    assert page.inner_text("#cexp").startswith("C(s) = 49.5")
+
+
+def test_arrastar_polo_no_plano_z_muda_ganho(page):
+    discretize(page, 0.1)
+    pts = magenta_points(page)
+    assert pts
+    x, y = max(pts, key=lambda q: q[0])
+    x, y = x - 3, y + 3
+    k0 = num(page.inner_text("#rlInfo"), r"K = ([\d.e+-]+)")
+    page.mouse.move(x, y)
+    page.mouse.down()
+    for k in range(8):
+        page.mouse.move(x - 2 * k, y - 6 * k)
+        page.wait_for_timeout(30)
+    page.mouse.up()
+    page.wait_for_timeout(400)
+    assert num(page.inner_text("#rlInfo"), r"K = ([\d.e+-]+)") != pytest.approx(k0)
+
+
+def test_discreto_sobrevive_a_recarregar(page):
+    discretize(page, 0.2, delay="1")
+    page.reload()
+    page.wait_for_timeout(1000)
+    assert page.inner_text("#bDisc") == "Discreto · Ts = 0.2 s"
+    assert "atraso" in page.inner_text("#bFoot")
+
+
+def test_discreto_com_sensor_dinamico_config2_e_disturbio(page):
+    page.fill("#inH", "1/(0.05*s+1)")
+    page.press("#inH", "Enter")
+    page.select_option("#cfg", "2")
+    page.fill("#inK", "3")
+    page.press("#inK", "Enter")
+    page.check("#sRU")
+    page.check("#sDY")
+    page.wait_for_timeout(300)
+    discretize(page, 0.05, delay="1")
+    assert "Erro" not in page.inner_text("#bFoot") and "Erro" not in page.inner_text("#stepInfo")
+    assert page.inner_text("#bInfo").startswith("MF")
+
+
+def test_conversor_buck_discreto(page):
+    page.select_option("#preset", index=7)  # conversor buck
+    page.wait_for_timeout(300)
+    page.click("#bPid")
+    page.select_option("#pdT", "PI")
+    page.fill("#pdW", "6000")
+    page.click("#pdOk")
+    page.wait_for_timeout(500)
+    discretize(page, 5e-5, delay="1")
+    assert "Erro" not in page.inner_text("#bFoot")
+
+
+def test_exporta_c2d_e_codigo_c(page, tmp_path):
+    pid_design(page)
+    discretize(page, 0.1, delay="1")
+    page.click("#bExp")
+    m = page.input_value("#expTxt")
+    assert "Gd  = c2d(G, Ts, 'zoh');" in m and "Cd  = c2d(C, Ts, 'tustin');" in m and "tf(1, [1 0], Ts)" in m
+    page.select_option("#expFmt", "c")
+    code = page.input_value("#expTxt")
+    assert "CTRL_REAL controlador_passo(CTRL_REAL e)" in code and "#define CTRL_NB 3" in code and "void controlador_reset(void)" in code
+    import shutil, subprocess
+    if shutil.which("gcc"):
+        c = tmp_path / "ctrl.c"
+        c.write_text("#define CTRL_U_MAX 5.0\n#define CTRL_U_MIN (-5.0)\n" + code + "\nint main(void){double u;controlador_reset();u=controlador_passo(1.0);return (u>4.999&&u<=5.0)?0:1;}\n")
+        r = subprocess.run(["gcc", "-std=c99", "-Wall", "-Werror", "-pedantic", str(c), "-o", str(tmp_path / "ctrl")], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        assert subprocess.run([str(tmp_path / "ctrl")]).returncode == 0  # saturou em 5
+    if shutil.which("g++"):
+        cpp = tmp_path / "ctrl.cpp"
+        cpp.write_text("#define CTRL_REAL float\n" + code + "\nint main(){controlador_reset();return controlador_passo(1.0f)>0?0:1;}\n")
+        r = subprocess.run(["g++", "-std=c++11", "-Wall", "-Werror", str(cpp), "-o", str(tmp_path / "ctrlpp")], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+
+
+def test_pdf_do_lugar_das_raizes_discreto(page, tmp_path):
+    discretize(page, 0.1)
+    page.check("#sgrid")
+    page.click("#tRL [data-pdf]")
+    with page.expect_download() as dl:
+        page.click("#fgOk")
+    path = tmp_path / "rl.pdf"
+    dl.value.save_as(path)
+    pdf_ok(path.read_bytes())
+
+
+# ---------------------------------------------------------------- tutorial
+
+DOCS = Path(__file__).resolve().parents[1] / "docs"
+
+
+def test_tutorial_html_em_dia_com_o_markdown():
+    """Se falhar: rode `python docs/build_tutorial.py` depois de editar docs/tutorial.md."""
+    md = (DOCS / "tutorial.md").read_text(encoding="utf-8").rstrip("\n")
+    html = (DOCS / "tutorial.html").read_text(encoding="utf-8")
+    embutido = html.split("<!--MD-START-->", 1)[1].split("<!--MD-END-->", 1)[0].strip("\n")
+    assert embutido == md
+
+
+def test_pagina_do_tutorial_renderiza(browser):
+    ctx = browser.new_context(viewport={"width": 1300, "height": 900})
+    pg = ctx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.route("**/fonts.googleapis.com/**", lambda r: r.abort())
+    pg.goto((DOCS / "tutorial.html").as_uri())
+    pg.wait_for_timeout(1200)
+    assert errs == []
+    hs = pg.eval_on_selector_all("#doc h2", "es=>es.map(e=>e.childNodes[0].textContent)")
+    assert hs[:8] == ["1. Modelagem da planta", "2. Requisitos", "3. Projeto em tempo contínuo", "4. Discretização",
+                      "5. Reprojeto", "6. Código C", "7. Teste no PC antes do microcontrolador", "8. No microcontrolador"]
+    assert pg.eval_on_selector_all(".katex", "es=>es.length") > 10
+    assert pg.evaluate("()=>[...document.querySelectorAll('#doc img')].every(i=>i.naturalWidth>0)")
+    assert "MATHTOKEN" not in pg.inner_html("#doc")
+    steps = pg.eval_on_selector_all("a.step", "es=>es.map(a=>a.href.split('/').pop())")
+    assert steps == ["index.html#passo-1", "index.html#passo-2", "index.html#passo-3",
+                     "index.html#passo-4", "index.html#passo-5", "index.html#passo-5"]
+    ctx.close()
+
+
+@pytest.mark.parametrize("n,mf,mp", [(3, 75.0, 8.49), (4, 66.4, 10.4), (5, 71.4, 6.5)])
+def test_passos_do_tutorial_carregam_pela_url(browser, n, mf, mp):
+    ctx = browser.new_context(viewport={"width": 1500, "height": 900})
+    pg = ctx.new_page()
+    pg.route("**/fonts.googleapis.com/**", lambda r: r.abort())
+    pg.goto(PAGE + f"#passo-{n}")
+    pg.wait_for_timeout(1200)
+    assert num(pg.inner_text("#bInfo"), r"MF ([\d.]+)°") == pytest.approx(mf, abs=0.1)
+    assert num(pg.inner_text("#stepInfo"), r"Sobressinal ([\d.]+) %") == pytest.approx(mp, abs=0.05)
+    assert f"passo {n}" in pg.inner_text("#status")
+    assert pg.evaluate("location.hash") == ""      # não reaplica ao recarregar
+    # um segundo link (mudança só de hash) também funciona, sem recarregar a página
+    pg.evaluate("location.hash='#passo-1'")
+    pg.wait_for_timeout(800)
+    assert pg.input_value("#inG").startswith("0.03/") and pg.inner_text("#bDisc") == "Discretizar…"
+    ctx.close()

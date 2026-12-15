@@ -6,6 +6,8 @@ Não precisa de instalação, servidor nem MATLAB. É um único arquivo `index.h
 
 **▶ Acesse online: [thainanst.github.io/SISODesigner](https://thainanst.github.io/SISODesigner/)**
 
+**Tutorial para fazer junto:** [abrir no navegador](https://thainanst.github.io/SISODesigner/docs/tutorial.html) (ou [ler no GitHub](docs/tutorial.md)). Controle de velocidade de um motor CC, do modelo da planta ao código no microcontrolador: projeto do PI, discretização a 1 kHz, código C gerado, teste no PC e firmware. A página abre a ferramenta ao lado, e cada passo tem um link que carrega o estado correspondente.
+
 ![Captura de tela do SISO Designer](docs/screenshot.png)
 
 ## Recursos
@@ -57,6 +59,23 @@ Cada requisito mostra se está atendido (✓) ou não (✗).
   - **paralela**: C(s) = Kp + Ki/s + Kd·s/(Tf·s + 1);
   - **padrão (ISA)**: C(s) = Kp·(1 + 1/(Ti·s) + Td·s/((Td/N)·s + 1)).
 - As duas abas ficam sincronizadas: arrastar um polo ou zero atualiza Kp, Ki, Kd e Tf, e editar Kp, Ki, Kd e Tf move os polos e zeros. P, PI, PD, PID ideal e PID com filtro são reconhecidos automaticamente; compensadores lead também aparecem como PD com filtro.
+
+### Projeto digital (tempo discreto)
+Projete em contínuo e depois clique em **Discretizar…**:
+- **Período de amostragem** Ts (ou fs) e **atraso de cálculo** opcional de uma amostra (z⁻¹), típico de DSP e microcontrolador.
+- **Planta G·H**: ZOH por padrão, que é como o conversor D/A ou o PWM a enxerga (exato nos instantes de amostragem). Também Tustin e casamento de polos e zeros.
+- **Controlador C e pré-filtro F**: Tustin, Tustin com correção de frequência em ω₀, casamento de polos e zeros, ZOH, Euler para trás e para frente.
+- A janela estima, antes de aplicar, a fase perdida em ωc pelo ZOH (≈ ωc·Ts/2) e pelo atraso (≈ ωc·Ts), e avisa quando fs/fc é baixo.
+
+Depois de discretizar:
+- **Lugar das raízes no plano z**, com círculo unitário, grade ζ/ωn discreta (`zgrid`) e regiões de requisito levadas para o plano z.
+- **Bode discreto** até π/Ts, com MG e MF do sistema amostrado e a curva contínua tracejada para comparação.
+- **Degrau**: amostras (pontos) e saída contínua da planta entre amostras (simulação híbrida exata), r→u em escada e o projeto contínuo tracejado. O rodapé mostra o sobressinal da saída contínua e o das amostras.
+- **Duas formas de editar**: **C(s) · emulação** (você edita C(s) e C(z) é recalculado) ou **C(z) · direto** (você arrasta os polos e zeros de C(z)).
+- **Exportar**: código MATLAB com `c2d` (e `c2dOptions` para a correção de frequência) e **código C** do controlador: equação de diferenças em forma direta, compatível com C99 e C++, com `controlador_reset()`, saturação configurável que já faz o anti-windup (`CTRL_U_MIN`/`CTRL_U_MAX`) e tipo numérico configurável (`CTRL_REAL`, `double` ou `float`). Veja o [tutorial](docs/tutorial.md).
+- **Voltar ao contínuo** a qualquer momento: o projeto contínuo nunca é alterado pela discretização.
+
+A discretização foi conferida contra o `python-control` (ZOH, Tustin, Tustin com correção de frequência e Euler), assim como as margens e o sobressinal do sistema discreto.
 
 ### Eixos e exportação de figuras
 - **Auto** em cada gráfico liga ou desliga a auto-escala contínua. Zoom e movimento desligam a auto-escala só daquele gráfico, e a vista fica fixa enquanto você arrasta polos e ganhos.
@@ -142,6 +161,7 @@ A pasta `tests/` tem testes automáticos que abrem o `index.html` num Chromium s
 - números conhecidos (margens e resposta ao degrau da planta clássica, ganho crítico K = 30);
 - o leitor de funções de transferência (`s`, `tf`, `zpk`);
 - a conversão PID ⇄ polos e zeros nas formas paralela e padrão, a sintonia PI e a exportação para MATLAB;
+- o modo discreto: `c2d` contra valores do `python-control`, margens e sobressinal discretos, todos os métodos de discretização, edição direta de C(z), arraste no plano z, sensor dinâmico, configuração 2 e o código C gerado (compilado com `gcc`, quando disponível);
 - interações: arrastar um polo de malha fechada, menu de contexto, desfazer, zoom que não se perde, eixos manuais;
 - o layout do gráfico de degrau em três larguras de tela;
 - a exportação dos quatro gráficos em PDF (estrutura do arquivo e tamanho da página).
@@ -159,7 +179,7 @@ O GitHub Actions (`.github/workflows/testes.yml`) roda os mesmos testes a cada p
 ## Limitações
 
 Em relação ao Control System Designer do MATLAB, ainda não há:
-- sistemas em tempo discreto (plano z);
+- importação de uma planta já discreta (a discretização parte sempre da planta contínua);
 - atraso de transporte exato (use aproximação de Padé na própria expressão da planta);
 - sintonia por LQG, IMC ou otimização;
 - múltiplas malhas e sistemas MIMO;
@@ -176,6 +196,11 @@ Em relação ao Control System Designer do MATLAB, ainda não há:
 index.html                  aplicação completa (HTML, CSS e JavaScript)
 README.md                   este arquivo
 docs/screenshot.png         captura de tela usada no README
+docs/tutorial.md            tutorial: motor CC, do modelo ao código no microcontrolador
+docs/tutorial.html          o mesmo tutorial como página, para fazer junto com a ferramenta
+docs/build_tutorial.py      copia o tutorial.md para dentro do tutorial.html (rode após editar o .md)
+docs/vendor/                marked e KaTeX (licença MIT), usados pela página do tutorial
+docs/tutorial/              figuras, código C gerado, teste no PC e firmware de exemplo
 tests/test_siso.py          testes automáticos (pytest + Playwright)
 tests/requirements.txt      dependências dos testes
 .github/workflows/testes.yml  roda os testes no GitHub Actions
